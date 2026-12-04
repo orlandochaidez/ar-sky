@@ -179,7 +179,7 @@ const PLANETS = [
   { name: 'Neptune', tex: TEX + 'neptunemap.jpg', rEarth: 3.86, tilt: 28.3, rotDays: 0.67, year: '164.8 years', day: '16.1 hours', moons: 16, color: '#4f7dd9', fb: ['#4f7dd9', '#3f6cc0', '#5f8de8'], fact: 'Fastest winds in the solar system — up to 2,100 km/h, supersonic.' },
 ];
 const MOON = { name: 'Moon', tex: TEX + 'moonmap1k.jpg', color: '#c9c9c9', fb: ['#b5b5b5', '#a8a8a8'],
-  fact: 'The Moon drifts 3.8 cm farther from Earth every year.', year: '27.3 days', day: '27.3 days', moons: 0 };
+  fact: 'Tidally locked — it spins once per orbit, so its day and its year are both 27.3 days. It also drifts 3.8 cm farther from Earth every year.', year: '27.3 days', day: '27.3 days', moons: 0 };
 
 // Scene scale: true scale would make planets invisible dots, so distances are
 // compressed (r^0.55) and planet sizes use sqrt of real radius. Directions and
@@ -402,7 +402,7 @@ function showInfo(name) {
     const de = Math.hypot(q.x - eq.x, q.y - eq.y, q.z - eq.z);
     stats.push(['Distance from Earth', `<b>${de.toFixed(2)} AU</b> · ${(de * AU_KM / 1e6).toFixed(0)}M km`]);
   } else if (name === 'Moon') {
-    stats.push(['Distance from Earth', '<b>384,400 km</b>']);
+    stats.push(['Distance from Earth', '<b>384,400 km</b> (avg)']);
   }
   stats.push(['Year', `<b>${d.year}</b>`]);
   stats.push(['Day', `<b>${d.day}</b>`]);
