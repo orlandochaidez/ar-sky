@@ -54,6 +54,36 @@
     text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
   }
   .storm-label { color: #ffd479; }
+  .launch-label {
+    color: #ffb84d; font-size: 12px; font-weight: 700; white-space: nowrap;
+    text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
+  }
+  #launchPanel {
+    position: fixed; left: 12px; right: 12px; bottom: 118px; z-index: 12;
+    background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 14px; padding: 14px 16px; display: none;
+    max-width: 440px; margin: 0 auto;
+  }
+  #launchPanel.open { display: block; }
+  #launchPanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
+  #launchPanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 10px; }
+  #launchList { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+  .launch-row {
+    display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 10px; padding: 9px 12px; color: #fff; cursor: pointer; font-family: inherit;
+  }
+  .launch-row .lcount { margin-left: auto; font-weight: 700; color: #ffb84d; font-size: 14px; white-space: nowrap; }
+  .launch-row .lmain { font-size: 14px; font-weight: 600; }
+  .launch-row .lsub { font-size: 11px; color: #9db8d8; margin-top: 1px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%) translateY(8px);
+    z-index: 13; background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.55);
+    color: #fff; border-radius: 12px; padding: 10px 16px; font-size: 14px;
+    text-align: center; max-width: 92vw; opacity: 0; pointer-events: none;
+    transition: opacity .35s, transform .35s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #loading {
     position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px; background: #04060d;
@@ -78,13 +108,22 @@
   <div id="toggles">
     <button class="tbtn on" id="satBtn">🛰 Satellites</button>
     <button class="tbtn on" id="stormBtn">🌀 Hurricanes</button>
+    <button class="tbtn" id="launchBtn">🚀 Launches</button>
     <button class="tbtn on" id="cloudBtn">☁️ Clouds</button>
     <button class="tbtn on" id="spinBtn">⟳ Spin</button>
     <a class="tbtn" href="solar.html">🪐 Solar System</a>
   </div>
 </div>
 
-<div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC</div>
+<div id="launchPanel">
+  <div class="dp-title">Upcoming launches 🚀</div>
+  <div class="dp-sub">Tap one to fly to the pad and watch liftoff</div>
+  <div id="launchList"></div>
+</div>
+
+<div id="toast"></div>
+
+<div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC · Launches: Launch Library 2</div>
 
 <div id="loading"><div class="globe">🌍</div><div>Building Earth…</div></div>
 
@@ -456,6 +495,213 @@ async function loadStorms() {
   return storms;
 }
 
+// ---------- rocket launches (Launch Library 2) ----------
+const launchGroup = new THREE.Group();
+scene.add(launchGroup);
+let launches = [];
+let camGoal = null;
+
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(html) {
+  toastEl.innerHTML = html;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 6000);
+}
+
+function fmtCountdown(net) {
+  const ms = net - Date.now();
+  if (ms <= 0) return 'LIFTOFF';
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), sec = s % 60;
+  if (d > 0) return `T-${d}d ${h}h`;
+  if (h > 0) return `T-${h}h ${m}m`;
+  if (m > 0) return `T-${m}m ${sec}s`;
+  return `T-${sec}s`;
+}
+
+async function loadLaunches() {
+  const CACHE_KEY = 'earth-launches-v1';
+  let raw = null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (cached && Date.now() - cached.at < 3600 * 1000) raw = cached.data;
+  } catch (e) { /* ignore */ }
+  if (!raw) {
+    const path = '/2.2.0/launch/upcoming/?limit=14';
+    for (const host of ['https://ll.thespacedevs.com', 'https://lldev.thespacedevs.com']) {
+      try {
+        const r = await fetch(host + path);
+        if (r.ok) { raw = await r.json(); break; }
+      } catch (e) { /* try next host */ }
+    }
+    if (raw) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: raw })); } catch (e) { /* ignore */ }
+    }
+  }
+  if (!raw || !raw.results) return [];
+  const cutoff = Date.now() - 2 * 3600 * 1000;
+  launches = raw.results
+    .filter(l => l.pad && l.pad.latitude != null && new Date(l.net).getTime() > cutoff)
+    .map(l => ({
+      name: l.name,
+      net: new Date(l.net).getTime(),
+      provider: (l.launch_service_provider || {}).name || '',
+      padName: l.pad.name,
+      lat: parseFloat(l.pad.latitude),
+      lon: parseFloat(l.pad.longitude),
+      status: (l.status || {}).abbrev || ''
+    }))
+    .sort((a, b) => a.net - b.net)
+    .slice(0, 8);
+
+  // pad markers
+  const markerTex = dotTexture();
+  launches.forEach((l, i) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: markerTex, color: 0xff9a3d, transparent: true, depthWrite: false
+    }));
+    sprite.scale.setScalar(i === 0 ? 0.95 : 0.6);
+    sprite.position.copy(latLonDir(l.lat, l.lon).multiplyScalar(R * 1.02));
+    if (i === 0) {
+      const div = document.createElement('div');
+      div.className = 'launch-label';
+      div.id = 'nextLaunchLabel';
+      div.textContent = '🚀 ' + fmtCountdown(l.net);
+      const label = new CSS2DObject(div);
+      label.position.set(0, 0.8, 0);
+      sprite.add(label);
+    }
+    launchGroup.add(sprite);
+  });
+  buildLaunchPanel();
+  return launches;
+}
+
+function buildLaunchPanel() {
+  const list = document.getElementById('launchList');
+  list.innerHTML = '';
+  if (!launches.length) {
+    list.innerHTML = '<div class="dp-sub">Launch feed unavailable right now — try again in a bit.</div>';
+    return;
+  }
+  for (const l of launches) {
+    const row = document.createElement('button');
+    row.className = 'launch-row';
+    const when = new Date(l.net).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    row.innerHTML = `<span><span class="lmain">🚀 ${l.name}</span><span class="lsub" style="display:block">${l.provider} · ${l.padName} · ${when}</span></span><span class="lcount" data-net="${l.net}">${fmtCountdown(l.net)}</span>`;
+    row.onclick = () => {
+      document.getElementById('launchPanel').classList.remove('open');
+      document.getElementById('launchBtn').classList.remove('on');
+      flyToPad(l);
+      startTakeoff(l);
+    };
+    list.appendChild(row);
+  }
+}
+
+function flyToPad(l) {
+  camGoal = latLonDir(l.lat, l.lon).multiplyScalar(R * 2.15);
+  controls.autoRotate = false;
+  document.getElementById('spinBtn').classList.remove('on');
+}
+
+// takeoff animation: rocket mesh + fading trail, gravity turn eastward
+let rocketAnim = null;
+function startTakeoff(l) {
+  if (rocketAnim) { scene.remove(rocketAnim.group); }
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.42, 12),
+    new THREE.MeshBasicMaterial({ color: 0xf2f5f9 })
+  );
+  const nose = new THREE.Mesh(
+    new THREE.ConeGeometry(0.055, 0.16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xff9a3d })
+  );
+  nose.position.y = 0.29;
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: dotTexture(), color: 0xffc46b, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending
+  }));
+  flame.scale.set(0.34, 0.55, 1);
+  flame.position.y = -0.34;
+  group.add(body, nose, flame);
+
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({
+    color: 0xffd9a0, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  trail.frustumCulled = false;
+  scene.add(group, trail);
+
+  const up = latLonDir(l.lat, l.lon);
+  const east = new THREE.Vector3(0, 1, 0).cross(up).normalize();
+  if (east.lengthSq() < 0.01) east.set(1, 0, 0);
+  rocketAnim = { group, flame, trail, up, east, t: 0, dur: 17, fade: 0, launch: l };
+  showToast(`🚀 Liftoff! ${l.name}`);
+}
+
+const _pos = new THREE.Vector3(), _prev = new THREE.Vector3(), _dir = new THREE.Vector3();
+function updateRocket(dt) {
+  if (!rocketAnim) return;
+  const a = rocketAnim;
+  a.t += dt / a.dur;
+  const t = Math.min(a.t, 1);
+  const ang = 0.62 * Math.pow(t, 1.5);              // gravity turn, radians eastward
+  const alt = 1.7 * Math.pow(t, 2.1);               // scene units above surface
+  _pos.copy(a.up).multiplyScalar(Math.cos(ang))
+    .addScaledVector(a.east, Math.sin(ang))
+    .normalize().multiplyScalar(R + 0.1 + alt);
+  _prev.copy(a.group.position);
+  a.group.position.copy(_pos);
+  if (_prev.lengthSq() > 0) {
+    _dir.copy(_pos).sub(_prev);
+    if (_dir.lengthSq() > 1e-8) {
+      a.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), _dir.normalize());
+    }
+  } else {
+    a.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.up);
+  }
+  a.flame.scale.y = 0.45 + Math.random() * 0.3;
+  // trail
+  const attr = a.trail.geometry.getAttribute('position');
+  const count = Math.min(Math.floor(a.t * a.dur * 30), 599);
+  for (let i = count; i > 0; i--) {
+    attr.setXYZ(i, attr.getX(i - 1), attr.getY(i - 1), attr.getZ(i - 1));
+  }
+  attr.setXYZ(0, _pos.x, _pos.y, _pos.z);
+  a.trail.geometry.setDrawRange(0, count + 1);
+  attr.needsUpdate = true;
+
+  if (a.t >= 1) {
+    a.fade += dt;
+    const k = Math.max(0, 1 - a.fade / 5);
+    a.trail.material.opacity = 0.85 * k;
+    a.flame.material.opacity = k;
+    if (a.fade > 5) {
+      scene.remove(a.group, a.trail);
+      rocketAnim = null;
+    }
+  }
+}
+
+// if a real launch is happening right now, play it
+let autoPlayedFor = null;
+function checkLiveLaunch() {
+  if (!launches.length || rocketAnim) return;
+  const l = launches[0];
+  if (Math.abs(Date.now() - l.net) < 10 * 60 * 1000 && autoPlayedFor !== l.net) {
+    autoPlayedFor = l.net;
+    flyToPad(l);
+    startTakeoff(l);
+  }
+}
+
 // ---------- UI ----------
 const statusEl = document.getElementById('status');
 let satCount = null, stormCount = null;
@@ -467,6 +713,9 @@ function refreshStatus() {
   if (stormCount === null) parts.push('🌀 checking storms…');
   else if (stormCount === 0) parts.push('🌀 no active hurricanes');
   else parts.push(`🌀 ${stormCount} active storm${stormCount > 1 ? 's' : ''}`);
+  if (launches.length && launches[0].net - Date.now() < 48 * 3600 * 1000) {
+    parts.push(`🚀 next launch ${fmtCountdown(launches[0].net)}`);
+  }
   statusEl.textContent = parts.join('  ·  ');
 }
 refreshStatus();
@@ -475,6 +724,25 @@ loadSatellites().then(n => { satCount = n; refreshStatus(); })
   .catch(() => { satCount = 0; refreshStatus(); });
 loadStorms().then(s => { stormCount = s.length; refreshStatus(); })
   .catch(() => { stormCount = 0; refreshStatus(); });
+loadLaunches().then(() => { refreshStatus(); checkLiveLaunch(); })
+  .catch(() => { buildLaunchPanel(); });
+
+document.getElementById('launchBtn').onclick = (e) => {
+  const panel = document.getElementById('launchPanel');
+  panel.classList.toggle('open');
+  e.currentTarget.classList.toggle('on', panel.classList.contains('open'));
+};
+
+// live countdowns in panel + next-launch label + status
+setInterval(() => {
+  document.querySelectorAll('.lcount').forEach(el => {
+    el.textContent = fmtCountdown(parseInt(el.dataset.net, 10));
+  });
+  const lbl = document.getElementById('nextLaunchLabel');
+  if (lbl && launches.length) lbl.textContent = '🚀 ' + fmtCountdown(launches[0].net);
+  refreshStatus();
+  checkLiveLaunch();
+}, 1000);
 
 function wireToggle(id, fn) {
   const btn = document.getElementById(id);
@@ -515,8 +783,13 @@ function animate() {
   cloudUniforms.sunDir.value.copy(sd).applyAxisAngle(new THREE.Vector3(0, 1, 0), -clouds.rotation.y);
 
   updateSatellites(now);
+  updateRocket(dt);
   for (const s of stormSprites) s.material.rotation -= dt * 0.9;
 
+  if (camGoal) {
+    camera.position.lerp(camGoal, 1 - Math.pow(0.02, dt));
+    if (camera.position.distanceTo(camGoal) < 0.05) camGoal = null;
+  }
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
