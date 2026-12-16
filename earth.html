@@ -114,9 +114,38 @@
   #diveShuffle { font-size: 15px; padding: 12px 16px; }
   #diveShuffle:active { background: rgba(80,150,255,.55); }
   #diveTitle {
-    flex: 1; text-align: center; padding: 0 8px;
+    flex: 1; position: relative; padding: 0 8px;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; flex-wrap: wrap;
     font-size: 17px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.8);
   }
+  #diveCloudBtn {
+    color: #fff; font-size: 16px; font-weight: 700; font-family: inherit;
+    background: rgba(10,12,20,.65); border: 1px solid rgba(255,255,255,.35);
+    padding: 10px 16px; border-radius: 999px; cursor: pointer; min-height: 48px;
+    white-space: nowrap;
+  }
+  #diveCloudBtn:active { background: rgba(80,150,255,.55); }
+  #diveCloudBtn .chev { font-size: 13px; opacity: .85; }
+  #diveLight { font-size: 15px; white-space: nowrap; }
+  #diveCloudMenu {
+    position: absolute; top: calc(100% + 10px); left: 50%;
+    transform: translateX(-50%); z-index: 5;
+    width: min(280px, 82vw); padding: 6px;
+    background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.3);
+    border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.55);
+    text-shadow: none;
+  }
+  #diveCloudMenu[hidden] { display: none; }
+  #diveCloudMenu button {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 48px; padding: 12px 16px;
+    color: #fff; font-size: 16px; font-weight: 600; font-family: inherit;
+    background: transparent; border: 0; border-radius: 10px;
+    cursor: pointer; text-align: left;
+  }
+  #diveCloudMenu button:active { background: rgba(80,150,255,.45); }
+  #diveCloudMenu button.current { background: rgba(80,150,255,.4); }
   #diveMsg {
     position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px; text-align: center;
@@ -176,7 +205,11 @@
   <div id="diveMsg"><div class="globe">☁️</div><div id="diveMsgText">Diving into the clouds…</div></div>
   <div id="diveTop">
     <button id="diveBack">← Earth</button>
-    <div id="diveTitle">☁️ Cloud Dive</div>
+    <div id="diveTitle">
+      <button id="diveCloudBtn" aria-haspopup="listbox" aria-expanded="false">☁️ <span id="diveCloudName">Cloud Dive</span> <span class="chev">▾</span></button>
+      <span id="diveLight"></span>
+      <div id="diveCloudMenu" role="listbox" aria-label="Cloud type" hidden></div>
+    </div>
     <button id="diveShuffle">🔀 New cloud</button>
   </div>
   <div id="diveHint">Drag to spin the cloud · pinch to zoom</div>
@@ -921,10 +954,14 @@ wireToggle('spinBtn', on => { controls.autoRotate = on; });
 let diveActive = false;
 let diveCleanup = null;
 let diveShuffle = null; // set while a dive is running
+let divePick = null;    // set while a dive is running: pick a cloud family
 // All 8 Cloud Lab families, each with authored framing in the engine.
 const DIVE_CLOUDS = ['cumulus', 'cumulonimbus', 'cirrus', 'lenticular',
   'mammatus', 'stratocumulus', 'supercell', 'sea'];
-let lastDiveCloud = null; // avoid the same cloud back-to-back
+const DIVE_CLOUD_NAMES = { cumulus: 'Cumulus', cumulonimbus: 'Cumulonimbus',
+  cirrus: 'Cirrus', lenticular: 'Lenticular', mammatus: 'Mammatus',
+  stratocumulus: 'Stratocumulus', supercell: 'Supercell', sea: 'Sea of clouds' };
+let lastDiveCloud = null; // avoid the same cloud back-to-back (shuffle + picker)
 function pickDiveCloud() {
   let cloud;
   do { cloud = DIVE_CLOUDS[Math.floor(Math.random() * DIVE_CLOUDS.length)]; }
@@ -985,9 +1022,11 @@ async function startDive() {
     if (ext) ext.loseContext();
     canvas.remove();
     overlay.classList.remove('open');
+    closeDiveCloudMenu();
     diveActive = false;
     diveCleanup = null;
     diveShuffle = null;
+    divePick = null;
   };
 
   try {
@@ -1008,11 +1047,13 @@ async function startDive() {
     // engine re-bakes the volume in place when cloud/seed changes.
     let sky, focus, home, homeDist;
     let yaw = 0, pitch = 0, dist = 1, distGoal = 1;
-    const applyCloud = (pushIn) => {
-      const cloud = pickDiveCloud();
+    const applyCloud = (pushIn, chosen) => {
+      const cloud = chosen || pickDiveCloud();
+      lastDiveCloud = cloud; // shuffle won't immediately re-pick this one
       const { rig, elevation, label } = diveLighting(new Date());
-      document.getElementById('diveTitle').textContent =
-        '☁️ ' + engine.clouds[cloud].name + ' · ' + label;
+      document.getElementById('diveCloudName').textContent = engine.clouds[cloud].name;
+      document.getElementById('diveLight').textContent = '· ' + label;
+      markDiveCloudMenu(cloud);
       sky = engine.scene({ cloud, lighting: rig, elevation,
         seed: Math.floor(Math.random() * 1000000) });
       focus = engine.clouds[cloud].focus;
@@ -1025,19 +1066,21 @@ async function startDive() {
     };
     applyCloud(true);
 
-    // 🔀 New cloud: brief loading note while the volume re-bakes.
+    // 🔀 New cloud / picker: brief loading note while the volume re-bakes.
     let shuffling = false;
-    diveShuffle = () => {
+    const swapCloud = (chosen) => {
       if (stopped || shuffling) return;
       shuffling = true;
       msgText.textContent = '☁️ Making a new cloud…';
       msg.style.display = 'flex';
       setTimeout(() => {
-        if (!stopped) { applyCloud(true); lastTouch = performance.now(); }
+        if (!stopped) { applyCloud(true, chosen); lastTouch = performance.now(); }
         msg.style.display = 'none';
         shuffling = false;
       }, 60);
     };
+    diveShuffle = () => swapCloud(null);
+    divePick = (cloud) => swapCloud(cloud);
 
     // Camera: slow auto orbit + push-in on entry; drag to spin, pinch/wheel to zoom.
     let dragging = false, lastX = 0, lastY = 0, pinchDist = 0, lastTouch = 0;
@@ -1107,8 +1150,48 @@ async function startDive() {
 }
 
 document.getElementById('diveBtn').onclick = startDive;
-document.getElementById('diveBack').onclick = () => { if (diveCleanup) diveCleanup(); };
-document.getElementById('diveShuffle').onclick = () => { if (diveShuffle) diveShuffle(); };
+document.getElementById('diveBack').onclick = () => { closeDiveCloudMenu(); if (diveCleanup) diveCleanup(); };
+document.getElementById('diveShuffle').onclick = () => { closeDiveCloudMenu(); if (diveShuffle) diveShuffle(); };
+
+// Cloud-type dropdown: tap the cloud name in the dive title, pick a family.
+const diveCloudBtn = document.getElementById('diveCloudBtn');
+const diveCloudMenu = document.getElementById('diveCloudMenu');
+function closeDiveCloudMenu() {
+  diveCloudMenu.hidden = true;
+  diveCloudBtn.setAttribute('aria-expanded', 'false');
+}
+function markDiveCloudMenu(cloud) {
+  for (const b of diveCloudMenu.children) {
+    const current = b.dataset.cloud === cloud;
+    b.classList.toggle('current', current);
+    b.setAttribute('aria-selected', current ? 'true' : 'false');
+    b.querySelector('.check').textContent = current ? '✓' : '';
+  }
+}
+for (const cloud of DIVE_CLOUDS) {
+  const b = document.createElement('button');
+  b.dataset.cloud = cloud;
+  b.setAttribute('role', 'option');
+  b.setAttribute('aria-selected', 'false');
+  b.innerHTML = '<span>☁️ ' + DIVE_CLOUD_NAMES[cloud] + '</span><span class="check"></span>';
+  b.onclick = () => { closeDiveCloudMenu(); if (divePick) divePick(cloud); };
+  diveCloudMenu.appendChild(b);
+}
+// Picker taps must never leak through to the drag-orbit canvas underneath.
+document.getElementById('diveTitle').addEventListener('pointerdown', e => e.stopPropagation());
+diveCloudBtn.onclick = () => {
+  const open = diveCloudMenu.hidden;
+  diveCloudMenu.hidden = !open;
+  diveCloudBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+document.addEventListener('pointerdown', e => {
+  if (!diveCloudMenu.hidden && !document.getElementById('diveTitle').contains(e.target)) {
+    closeDiveCloudMenu();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDiveCloudMenu();
+});
 
 const clockEl = document.getElementById('clock');
 function tickClock() {
