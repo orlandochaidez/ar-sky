@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Earth — live</title>
+<meta name="description" content="A live 3D Earth: real day/night terminator, clouds, satellites in their true positions, and active hurricanes from NOAA.">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #04060d; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #fff; }
+  #scene { position: fixed; inset: 0; touch-action: none; }
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; pointer-events: none;
+    background: linear-gradient(rgba(4,6,13,.75), rgba(4,6,13,0));
+  }
+  #topbar a, #topbar .pill { pointer-events: auto; }
+  .backbtn {
+    color: #fff; text-decoration: none; font-size: 15px; font-weight: 600;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+    padding: 7px 14px; border-radius: 999px;
+  }
+  #title { font-size: 19px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  .pill {
+    background: rgba(10,12,20,.75); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; white-space: nowrap;
+  }
+  #status {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 10;
+    background: rgba(10,12,20,.75); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; white-space: nowrap;
+    max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+  }
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(4,6,13,0), rgba(4,6,13,.85));
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  #toggles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .tbtn {
+    background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; font-family: inherit;
+    text-decoration: none; display: inline-block;
+  }
+  .tbtn.on { background: rgba(80,150,255,.45); border-color: rgba(160,200,255,.8); }
+  #credit {
+    position: fixed; right: 10px; bottom: 118px; z-index: 9; text-align: right;
+    font-size: 10px; line-height: 1.5; color: rgba(255,255,255,.45); pointer-events: none;
+  }
+  .sat-label, .storm-label {
+    color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap;
+    text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
+  }
+  .storm-label { color: #ffd479; }
+  #loading {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; background: #04060d;
+    font-size: 17px; transition: opacity .6s;
+  }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .globe { font-size: 54px; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="topbar">
+  <a class="backbtn" href="./">← Cosmos</a>
+  <div id="title">🌍 Earth</div>
+  <div class="pill" id="clock">--:--</div>
+</div>
+<div id="status">Loading live data…</div>
+
+<div id="controls">
+  <div id="toggles">
+    <button class="tbtn on" id="satBtn">🛰 Satellites</button>
+    <button class="tbtn on" id="stormBtn">🌀 Hurricanes</button>
+    <button class="tbtn on" id="cloudBtn">☁️ Clouds</button>
+    <button class="tbtn on" id="spinBtn">⟳ Spin</button>
+    <a class="tbtn" href="solar.html">🪐 Solar System</a>
+  </div>
+</div>
+
+<div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC</div>
+
+<div id="loading"><div class="globe">🌍</div><div>Building Earth…</div></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "satellite.js": "https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.es.js"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import * as satellite from 'satellite.js';
+
+const D2R = Math.PI / 180;
+const R = 10;                       // Earth radius in scene units
+const KM_PER_UNIT = 6371 / R;       // true scale for satellite heights
+
+// lat/lon (degrees) -> scene direction. Matches THREE SphereGeometry UV
+// mapping: lon 0 faces +x, lon +90E faces -z, north is +y.
+function latLonDir(lat, lon) {
+  const la = lat * D2R, lo = lon * D2R;
+  return new THREE.Vector3(Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo));
+}
+
+// Direction of the Sun in Earth-fixed coords (subsolar point), from UTC.
+function sunDirection(date) {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const n = jd - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360;
+  const g = (357.528 + 0.9856003 * n) * D2R;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;
+  const eps = (23.439 - 0.0000004 * n) * D2R;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda));
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
+  const gmst = (280.46061837 + 360.98564736629 * n) % 360;
+  let lon = ra / D2R - gmst;
+  lon = ((lon + 540) % 360) - 180;
+  return latLonDir(dec / D2R, lon);
+}
+
+// ---------- renderer / scene ----------
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+container.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;';
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(6, 9, 30);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = R * 1.35;
+controls.maxDistance = 90;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.55;
+
+// starfield
+{
+  const N = 3500, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(600 + Math.random() * 500);
+    pos.set([v.x, v.y, v.z], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({
+    color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false
+  })));
+}
+
+// ---------- Earth (day/night shader) ----------
+const texLoader = new THREE.TextureLoader();
+texLoader.setCrossOrigin('anonymous');
+function loadTex(url) {
+  const t = texLoader.load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+const TEX = {
+  day: 'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-day.jpg',
+  night: 'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-night.jpg',
+  clouds: 'https://cdn.jsdelivr.net/gh/jeromeetienne/threex.planets@master/images/earthcloudmap.jpg',
+  cloudAlpha: 'https://cdn.jsdelivr.net/gh/jeromeetienne/threex.planets@master/images/earthcloudmaptrans.jpg'
+};
+
+const sunDir = sunDirection(new Date());
+const earthUniforms = {
+  dayMap: { value: loadTex(TEX.day) },
+  nightMap: { value: loadTex(TEX.night) },
+  sunDir: { value: sunDir.clone() }
+};
+const earth = new THREE.Mesh(
+  new THREE.SphereGeometry(R, 96, 96),
+  new THREE.ShaderMaterial({
+    uniforms: earthUniforms,
+    vertexShader: `
+      varying vec3 vObjNormal;
+      varying vec2 vUv;
+      void main() {
+        vObjNormal = normal;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D dayMap;
+      uniform sampler2D nightMap;
+      uniform vec3 sunDir;
+      varying vec3 vObjNormal;
+      varying vec2 vUv;
+      void main() {
+        vec3 n = normalize(vObjNormal);
+        float d = dot(n, sunDir);
+        float dayAmt = smoothstep(-0.14, 0.28, d);
+        vec3 day = texture2D(dayMap, vUv).rgb;
+        vec3 night = texture2D(nightMap, vUv).rgb;
+        vec3 col = mix(night * 1.25, day * (0.22 + 0.85 * clamp(d, 0.0, 1.0)), dayAmt);
+        float term = pow(clamp(1.0 - abs(d) * 3.2, 0.0, 1.0), 2.0);
+        col += vec3(0.5, 0.2, 0.05) * term * 0.3;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+);
+scene.add(earth);
+
+// clouds
+const cloudUniforms = {
+  cloudMap: { value: loadTex(TEX.clouds) },
+  cloudAlpha: { value: loadTex(TEX.cloudAlpha) },
+  sunDir: { value: sunDir.clone() }
+};
+const clouds = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.014, 72, 72),
+  new THREE.ShaderMaterial({
+    uniforms: cloudUniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vObjNormal;
+      varying vec2 vUv;
+      void main() {
+        vObjNormal = normal;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D cloudMap;
+      uniform sampler2D cloudAlpha;
+      uniform vec3 sunDir;
+      varying vec3 vObjNormal;
+      varying vec2 vUv;
+      void main() {
+        float d = dot(normalize(vObjNormal), sunDir);
+        float dayAmt = smoothstep(-0.18, 0.32, d);
+        vec3 c = texture2D(cloudMap, vUv).rgb;
+        float a = texture2D(cloudAlpha, vUv).r;
+        gl_FragColor = vec4(c * (0.05 + 1.0 * dayAmt), a * 0.8);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+);
+scene.add(clouds);
+
+// atmosphere glow
+const atmosphere = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.22, 64, 64),
+  new THREE.ShaderMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main() {
+        float intensity = pow(clamp(0.74 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 3.2);
+        gl_FragColor = vec4(0.3, 0.55, 1.0, 1.0) * intensity * 1.15;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+);
+scene.add(atmosphere);
+
+// ---------- satellites (CelesTrak TLEs + SGP4) ----------
+const satGroup = new THREE.Group();
+scene.add(satGroup);
+let satrecs = [];        // {name, rec}
+let satPoints = null;
+let issMarker = null, issLabel = null;
+
+function dotTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(190,225,255,.95)');
+  g.addColorStop(1, 'rgba(120,180,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+function parseTLEs(text, into) {
+  const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
+  for (let i = 0; i + 2 < lines.length; i += 3) {
+    const name = lines[i], l1 = lines[i + 1], l2 = lines[i + 2];
+    if (!l1.startsWith('1 ') || !l2.startsWith('2 ')) continue;
+    const id = l1.slice(2, 7).trim();
+    if (!into.has(id)) into.set(id, { name, rec: satellite.twoline2satrec(l1, l2) });
+  }
+}
+
+async function loadSatellites() {
+  const CACHE_KEY = 'earth-tle-cache-v1';
+  let texts = null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (cached && Date.now() - cached.at < 6 * 3600 * 1000) texts = cached.texts;
+  } catch (e) { /* ignore */ }
+  if (!texts) {
+    const groups = ['stations', 'visual', 'weather', 'science', 'gnss'];
+    texts = await Promise.all(groups.map(g =>
+      fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`)
+        .then(r => r.ok ? r.text() : '').catch(() => '')
+    ));
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), texts })); } catch (e) { /* ignore */ }
+  }
+  const byId = new Map();
+  for (const t of texts) parseTLEs(t, byId);
+  satrecs = [...byId.values()];
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(satrecs.length * 3), 3));
+  satPoints = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.32, map: dotTexture(), transparent: true, depthWrite: false,
+    color: 0xcfe8ff, sizeAttenuation: true
+  }));
+  satGroup.add(satPoints);
+
+  const iss = satrecs.find(s => s.name.includes('ISS'));
+  if (iss) {
+    issMarker = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: dotTexture(), color: 0xffd479, transparent: true, depthWrite: false
+    }));
+    issMarker.scale.setScalar(0.85);
+    issMarker.userData.rec = iss.rec;
+    satGroup.add(issMarker);
+    const div = document.createElement('div');
+    div.className = 'sat-label';
+    div.textContent = '🛰 ISS';
+    issLabel = new CSS2DObject(div);
+    issLabel.position.set(0, 0.55, 0);
+    issMarker.add(issLabel);
+  }
+  return satrecs.length;
+}
+
+const _v = new THREE.Vector3();
+function satScenePos(rec, date, gmst) {
+  const pv = satellite.propagate(rec, date);
+  if (!pv.position) return null;
+  const geo = satellite.eciToGeodetic(pv.position, gmst);
+  const lat = satellite.degreesLat(geo.latitude);
+  const lon = satellite.degreesLong(geo.longitude);
+  return latLonDir(lat, lon).multiplyScalar(R + geo.height / KM_PER_UNIT);
+}
+
+function updateSatellites(now) {
+  if (!satPoints || !satGroup.visible) return;
+  const gmst = satellite.gstime(now);
+  const attr = satPoints.geometry.getAttribute('position');
+  for (let i = 0; i < satrecs.length; i++) {
+    const p = satScenePos(satrecs[i].rec, now, gmst);
+    if (p) attr.setXYZ(i, p.x, p.y, p.z);
+    else attr.setXYZ(i, 0, 0, 0);
+  }
+  attr.needsUpdate = true;
+  if (issMarker) {
+    const p = satScenePos(issMarker.userData.rec, now, gmst);
+    if (p) issMarker.position.copy(p);
+  }
+}
+
+// ---------- hurricanes (NOAA NHC ArcGIS, tau=0 = current position) ----------
+const stormGroup = new THREE.Group();
+scene.add(stormGroup);
+const stormSprites = [];
+
+function spiralTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.translate(64, 64);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)';
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    ctx.beginPath();
+    for (let t = 0; t <= 1; t += 0.04) {
+      const ang = arm * (Math.PI * 2 / 3) + t * 3.4;
+      const rad = 6 + t * 52;
+      const x = Math.cos(ang) * rad, y = Math.sin(ang) * rad;
+      if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.lineWidth = 7;
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+async function loadStorms() {
+  // AT1-5, EP1-5, CP1-5 "Forecast Points" layers
+  const layers = [6, 32, 58, 84, 110, 136, 162, 188, 214, 240, 266, 292, 318, 344, 370];
+  const base = 'https://mapservices.weather.noaa.gov/tropical/rest/services/tropical/NHC_tropical_weather/MapServer';
+  const results = await Promise.all(layers.map(id =>
+    fetch(`${base}/${id}/query?where=${encodeURIComponent('tau=0')}&outFields=stormname,stormtype,maxwind,ssnum,lat,lon&returnGeometry=false&f=json`)
+      .then(r => r.ok ? r.json() : null).catch(() => null)
+  ));
+  const storms = [];
+  for (const r of results) {
+    for (const f of (r && r.features) || []) {
+      const a = f.attributes;
+      if (a && a.stormname && a.lat != null && a.lon != null) storms.push(a);
+    }
+  }
+  const tex = spiralTexture();
+  for (const s of storms) {
+    const cat = s.ssnum > 0 ? `Cat ${s.ssnum}` : (s.stormtype || 'Storm');
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color: 0xffb84d, transparent: true, depthWrite: false
+    }));
+    const size = 1.6 + Math.max(0, s.ssnum) * 0.45;
+    sprite.scale.setScalar(size);
+    sprite.position.copy(latLonDir(s.lat, s.lon).multiplyScalar(R * 1.03));
+    const div = document.createElement('div');
+    div.className = 'storm-label';
+    div.textContent = `🌀 ${s.stormname} · ${cat} · ${s.maxwind} kt`;
+    const label = new CSS2DObject(div);
+    label.position.set(0, size * 0.62, 0);
+    sprite.add(label);
+    stormGroup.add(sprite);
+    stormSprites.push(sprite);
+  }
+  return storms;
+}
+
+// ---------- UI ----------
+const statusEl = document.getElementById('status');
+let satCount = null, stormCount = null;
+function refreshStatus() {
+  const parts = [];
+  if (satCount === null) parts.push('🛰 loading satellites…');
+  else if (satCount === 0) parts.push('🛰 satellite feed unavailable');
+  else parts.push(`🛰 ${satCount} satellites live`);
+  if (stormCount === null) parts.push('🌀 checking storms…');
+  else if (stormCount === 0) parts.push('🌀 no active hurricanes');
+  else parts.push(`🌀 ${stormCount} active storm${stormCount > 1 ? 's' : ''}`);
+  statusEl.textContent = parts.join('  ·  ');
+}
+refreshStatus();
+
+loadSatellites().then(n => { satCount = n; refreshStatus(); })
+  .catch(() => { satCount = 0; refreshStatus(); });
+loadStorms().then(s => { stormCount = s.length; refreshStatus(); })
+  .catch(() => { stormCount = 0; refreshStatus(); });
+
+function wireToggle(id, fn) {
+  const btn = document.getElementById(id);
+  btn.onclick = () => { btn.classList.toggle('on'); fn(btn.classList.contains('on')); };
+}
+wireToggle('satBtn', on => { satGroup.visible = on; });
+wireToggle('stormBtn', on => { stormGroup.visible = on; });
+wireToggle('cloudBtn', on => { clouds.visible = on; });
+wireToggle('spinBtn', on => { controls.autoRotate = on; });
+
+const clockEl = document.getElementById('clock');
+function tickClock() {
+  const now = new Date();
+  clockEl.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' local';
+}
+tickClock();
+setInterval(tickClock, 10000);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- main loop ----------
+let last = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const nowMs = performance.now();
+  const dt = Math.min((nowMs - last) / 1000, 0.1);
+  last = nowMs;
+  const now = new Date();
+
+  const sd = sunDirection(now);
+  earthUniforms.sunDir.value.copy(sd);
+  clouds.rotation.y += dt * 0.004; // slow independent drift
+  cloudUniforms.sunDir.value.copy(sd).applyAxisAngle(new THREE.Vector3(0, 1, 0), -clouds.rotation.y);
+
+  updateSatellites(now);
+  for (const s of stormSprites) s.material.rotation -= dt * 0.9;
+
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+animate();
+
+// hide loading once textures are in (or after 4s regardless)
+THREE.DefaultLoadingManager.onLoad = () =>
+  document.getElementById('loading').classList.add('done');
+setTimeout(() => document.getElementById('loading').classList.add('done'), 4000);
+</script>
+</body>
+</html>
