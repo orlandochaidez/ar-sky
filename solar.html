@@ -73,13 +73,13 @@
     position: absolute; top: 8px; right: 10px; background: none; border: none;
     color: #aaa; font-size: 20px; cursor: pointer; padding: 4px 8px;
   }
-  #datePanel {
+  #datePanel, #eclipsePanel {
     position: fixed; left: 12px; right: 12px; bottom: 118px; z-index: 12;
     background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
     border-radius: 14px; padding: 14px 16px; display: none;
     max-width: 420px; margin: 0 auto;
   }
-  #datePanel.open { display: block; }
+  #datePanel.open, #eclipsePanel.open { display: block; }
   #datePanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
   #datePanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 12px; }
   #datePanel .dp-row { display: flex; gap: 8px; }
@@ -94,6 +94,26 @@
     padding: 10px 20px; font-size: 15px; font-weight: 600; cursor: pointer;
   }
   #datePanel .dp-note { color: rgba(255,255,255,.45); font-size: 11px; margin-top: 10px; }
+  #eclipsePanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
+  #eclipsePanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 10px; }
+  #eclipseList { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+  .eclipse-row {
+    display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 10px; padding: 9px 12px; color: #fff; cursor: pointer; font-family: inherit;
+  }
+  .eclipse-row .eicon { font-size: 20px; flex: 0 0 auto; }
+  .eclipse-row .emain { font-size: 14px; font-weight: 600; }
+  .eclipse-row .evis { font-size: 11px; color: #9db8d8; margin-top: 1px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%) translateY(8px);
+    z-index: 13; background: rgba(10,12,20,.94); border: 1px solid rgba(255,212,121,.5);
+    color: #fff; border-radius: 12px; padding: 10px 16px; font-size: 14px;
+    text-align: center; max-width: 92vw; opacity: 0; pointer-events: none;
+    transition: opacity .35s, transform .35s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast .tvis { display: block; font-size: 11px; color: #9db8d8; margin-top: 2px; }
   #loading {
     position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
     background: #000; color: #9db8d8; font-size: 15px; transition: opacity .6s; pointer-events: none;
@@ -133,6 +153,14 @@
   <div class="dp-note">Accurate for 1800–2050 (JPL orbital math)</div>
 </div>
 
+<div id="eclipsePanel">
+  <div class="dp-title">Upcoming eclipses</div>
+  <div class="dp-sub">Tap one and the solar system jumps to that day</div>
+  <div id="eclipseList"></div>
+</div>
+
+<div id="toast"></div>
+
 <div id="credit">Positions: JPL Keplerian elements<br>Textures: NASA / Solar System Scope</div>
 
 <div id="controls">
@@ -143,6 +171,7 @@
     <button class="tbtn speed active" data-days="7">7 days/s</button>
     <button class="tbtn speed" data-days="30">30 days/s</button>
     <button class="tbtn" id="dateBtn">📅 Date</button>
+    <button class="tbtn" id="eclipseBtn">🌑 Eclipses</button>
     <button class="tbtn" id="todayBtn">Today</button>
     <button class="tbtn" id="overviewBtn">Overview</button>
   </div>
@@ -196,6 +225,20 @@ function keplerPos(name, date) {
     y: (cw * so + sw * co * ci) * xp + (-sw * so + cw * co * ci) * yp,
     z: (sw * si) * xp + (cw * si) * yp,
   };
+}
+
+// Geocentric ecliptic longitude/latitude of the Moon (Meeus, low precision).
+function moonLonLat(date) {
+  const T = (jdFromDate(date) - 2451545.0) / 36525;
+  const Lp = 218.3164477 + 481267.88123421 * T;
+  const D = (297.8501921 + 445267.1114034 * T) * D2R;
+  const M = (357.5291092 + 35900.0502909 * T) * D2R;
+  const Mp = (134.9633964 + 477198.8675055 * T) * D2R;
+  const F = (93.2720950 + 483202.0175233 * T) * D2R;
+  const lon = Lp + 6.289 * Math.sin(Mp) + 1.274 * Math.sin(2 * D - Mp) + 0.658 * Math.sin(2 * D)
+    + 0.214 * Math.sin(2 * Mp) - 0.186 * Math.sin(M) - 0.114 * Math.sin(2 * F);
+  const lat = 5.128 * Math.sin(F) + 0.281 * Math.sin(Mp + F) + 0.278 * Math.sin(Mp - F) + 0.173 * Math.sin(2 * D - F);
+  return { lon: lon * D2R, lat: lat * D2R };
 }
 
 // ---- Planet data ----
@@ -398,11 +441,16 @@ function updatePositions() {
     const r = Math.hypot(q.x, q.y, q.z), s = sceneR(r) / r;
     bodies[p.name].group.position.set(q.x * s, q.z * s, -q.y * s);
   }
-  // Moon: mean longitude 218.316° + 13.176396°/day since J2000, circular approx
-  const dDays = (jdFromDate(simDate) - 2451545.0);
-  const mAng = (218.316 + 13.176396 * dDays) * D2R;
+  // Moon: Meeus low-precision longitude/latitude (~0.3°) so eclipse
+  // alignments (Sun-Moon-Earth in a line) actually look lined up.
+  const { lon, lat } = moonLonLat(simDate);
   const e = bodies.Earth.group.position;
-  bodies.Moon.group.position.set(e.x + Math.cos(mAng) * 1.7, e.y + 0.15, e.z - Math.sin(mAng) * 1.7);
+  const cl = Math.cos(lat);
+  bodies.Moon.group.position.set(
+    e.x + cl * Math.cos(lon) * 1.7,
+    e.y + Math.sin(lat) * 1.7,
+    e.z - cl * Math.sin(lon) * 1.7
+  );
 }
 
 // ---- Focus / info ----
@@ -411,14 +459,14 @@ let focusName = null, camGoal = null, targetGoal = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-function focusBody(name) {
+function focusBody(name, showCard = true) {
   focusName = name;
   const b = bodies[name];
   targetGoal = b.group.position.clone();
   const dir = camera.position.clone().sub(controls.target).normalize();
   const dist = Math.max(b.size * 7 + 3, name === 'Sun' ? 22 : 9);
   camGoal = targetGoal.clone().add(dir.multiplyScalar(dist));
-  showInfo(name);
+  if (showCard) showInfo(name); else infoEl.classList.remove('open');
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.name === name));
 }
 function showInfo(name) {
@@ -450,7 +498,7 @@ document.getElementById('overviewBtn').onclick = () => {
   targetGoal = new THREE.Vector3(0, 0, 0);
   camGoal = new THREE.Vector3(0, 58, 100);
 };
-document.getElementById('todayBtn').onclick = () => { simDate = new Date(); updatePositions(); document.getElementById('datePanel').classList.remove('open'); };
+document.getElementById('todayBtn').onclick = () => { simDate = new Date(); updatePositions(); document.getElementById('datePanel').classList.remove('open'); document.getElementById('eclipsePanel').classList.remove('open'); };
 
 // Date jump: pick any day (birthday etc.) and the planets snap to that day.
 // Positions are computed from the date in-page, so this is exact JPL math.
@@ -459,6 +507,7 @@ const dateInput = document.getElementById('dateInput');
 document.getElementById('dateBtn').onclick = () => {
   const iso = simDate.toISOString().slice(0, 10);
   if (iso >= '1800-01-01' && iso <= '2050-12-31') dateInput.value = iso;
+  document.getElementById('eclipsePanel').classList.remove('open');
   datePanel.classList.toggle('open');
 };
 document.getElementById('dateGo').onclick = () => {
@@ -468,6 +517,92 @@ document.getElementById('dateGo').onclick = () => {
   updatePositions();
   if (playing) playBtn.onclick(); // pause so it stays on that day
   datePanel.classList.remove('open');
+};
+
+// Eclipses: NASA eclipse catalog (Espenak), 2026-2035.
+// [greatest-eclipse UTC, kind, type, visibility region]
+const ECLIPSES = [
+  ['2026-02-17T12:13:05', 'solar', 'Annular', 's Argentina & Chile, s Africa, Antarctica [Annular: Antarctica]'],
+  ['2026-03-03T11:34:52', 'lunar', 'Total', 'e Asia, Australia, Pacific, Americas'],
+  ['2026-08-12T17:47:05', 'solar', 'Total', 'n N. America, w Africa, Europe [Total: Arctic, Greenland, Iceland, Spain]'],
+  ['2026-08-28T04:14:04', 'lunar', 'Partial', 'e Pacific, Americas, Europe, Africa'],
+  ['2027-02-06T16:00:47', 'solar', 'Annular', 'S. America, Antarctica, w & s Africa [Annular: Chile, Argentina, Atlantic]'],
+  ['2027-02-20T23:14:06', 'lunar', 'Penumbral', 'Americas, Europe, Africa, Asia'],
+  ['2027-07-18T16:04:09', 'lunar', 'Penumbral', 'e Africa, Asia, Australia, Pacific'],
+  ['2027-08-02T10:07:49', 'solar', 'Total', 'Africa, Europe, Mid East, w & s Asia [Total:Morocco, Spain, Algeria, Libya, Egypt, Saudi Arabia, Yemen, Somalia]'],
+  ['2027-08-17T07:14:59', 'lunar', 'Penumbral', 'Pacific, Americas'],
+  ['2028-01-12T04:14:13', 'lunar', 'Partial', 'Americas, Europe, Africa'],
+  ['2028-01-26T15:08:58', 'solar', 'Annular', 'e N. America, C. & S. America, w Europe, nw Africa [Annular: Ecuador, Peru, Brazil, Suriname, Spain, Portugal]'],
+  ['2028-07-06T18:20:57', 'lunar', 'Partial', 'Europe, Africa, Asia, Australia'],
+  ['2028-07-22T02:56:39', 'solar', 'Total', 'SE Asia, E. Indies, Australia, N.Z. [Total: Australia, N. Z.]'],
+  ['2028-12-31T16:53:15', 'lunar', 'Total', 'Europe, Africa, Asia, Australia, Pacific'],
+  ['2029-01-14T17:13:47', 'solar', 'Partial', 'N. America, C. America'],
+  ['2029-06-12T04:06:13', 'solar', 'Partial', 'Arctic, Scandanavia, Alaska, n Asia, n Canada'],
+  ['2029-06-26T03:23:22', 'lunar', 'Total', 'Americas, Europe, Africa, Mid East'],
+  ['2029-07-11T15:37:18', 'solar', 'Partial', 's Chile, s Argentina'],
+  ['2029-12-05T15:03:57', 'solar', 'Partial', 's Argentina, s Chile, Antarctica'],
+  ['2029-12-20T22:43:12', 'lunar', 'Total', 'Americas, Europe, Africa, Asia'],
+  ['2030-06-01T06:29:13', 'solar', 'Annular', 'Europe, n Africa, Mid East, Asia, Arctic, Alaska [Annular: Algeria, Tunisia, Greece, Turkey, Russia, n. China, Japan]'],
+  ['2030-06-15T18:34:34', 'lunar', 'Partial', 'Europe, Africa, Asia, Australia'],
+  ['2030-11-25T06:51:37', 'solar', 'Total', 's Africa, s Indian Oc., E. Indies, Australia, Antarctica [Total: Botswana, S. Africa, Australia]'],
+  ['2030-12-09T22:28:51', 'lunar', 'Penumbral', 'Americas, Europe, Africa, Asia'],
+  ['2031-05-07T03:52:02', 'lunar', 'Penumbral', 'Americas, Europe, Africa'],
+  ['2031-05-21T07:16:04', 'solar', 'Annular', 'Africa, s Asia, E. Indies, Australia [Annular: Angola, Congo, Zambia, Tanzania, s. India, Malaysia, Indonesia]'],
+  ['2031-06-05T11:45:17', 'lunar', 'Penumbral', 'East Indies, Australia, Pacific'],
+  ['2031-10-30T07:46:45', 'lunar', 'Penumbral', 'Americas'],
+  ['2031-11-14T21:07:30', 'solar', 'Hybrid', 'Pacific, s US, C. America, nw S. America [Hybrid: Pacific, Panama]'],
+  ['2032-04-25T15:14:51', 'lunar', 'Total', 'e Africa, Asia, Australia, Pacific'],
+  ['2032-05-09T13:26:42', 'solar', 'Annular', 's S. America, s Africa [Annular: s Atlantic]'],
+  ['2032-10-18T19:03:40', 'lunar', 'Total', 'Africa, Europe, Asia, Australia'],
+  ['2032-11-03T05:34:12', 'solar', 'Partial', 'Asia'],
+  ['2033-03-30T18:02:35', 'solar', 'Total', 'N. America [Total: e Russia, Alaska]'],
+  ['2033-04-14T19:13:51', 'lunar', 'Total', 'Europe, Africa, Asia, Australia'],
+  ['2033-09-23T13:54:31', 'solar', 'Partial', 's S. America, Antarctica'],
+  ['2033-10-08T10:56:23', 'lunar', 'Total', 'Asia, Australia, Pacific, Americas'],
+  ['2034-03-20T10:18:45', 'solar', 'Total', 'Africa, Europe, w Asia [Total: Nigeria, Cameroon, Chad, Sudan, Egypt, Saudi Arabia, Iran, Afghanistan, Pakistan, India, China]'],
+  ['2034-04-03T19:06:59', 'lunar', 'Penumbral', 'Europe, Africa, Asia, Australia'],
+  ['2034-09-12T16:19:27', 'solar', 'Annular', 'C. America, S. America [Annular: Chile, Bolivia, Argentina, Paraguay, Brazil]'],
+  ['2034-09-28T02:47:37', 'lunar', 'Partial', 'Americas, Europe, Africa'],
+  ['2035-02-22T09:06:12', 'lunar', 'Penumbral', 'e Asia, Pacific, Americas'],
+  ['2035-03-09T23:05:53', 'solar', 'Annular', 'Australia, New Zealand, s Pacific, Mexico, Antarctica [Annular: New Zealand, Pacific]'],
+  ['2035-08-19T01:12:15', 'lunar', 'Partial', 'Americas, Europe, Africa, Mid East'],
+  ['2035-09-02T01:56:46', 'solar', 'Total', 'e Asia, Pacific [Total: China, Korea, Japan, Pacific]'],
+];
+const eclipsePanel = document.getElementById('eclipsePanel');
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(html) {
+  toastEl.innerHTML = html;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 5500);
+}
+function buildEclipseList() {
+  const now = new Date();
+  const upcoming = ECLIPSES.filter(([iso]) => new Date(iso + 'Z') > now).slice(0, 8);
+  const list = document.getElementById('eclipseList');
+  list.innerHTML = '';
+  for (const [iso, kind, type, vis] of upcoming) {
+    const d = new Date(iso + 'Z');
+    const icon = kind === 'solar' ? '🌑' : '🌕';
+    const row = document.createElement('button');
+    row.className = 'eclipse-row';
+    row.innerHTML = `<span class="eicon">${icon}</span><span><span class="emain">${type} ${kind} eclipse · ${fmtDate(d)}</span><span class="evis" style="display:block">Visible: ${vis}</span></span>`;
+    row.onclick = () => {
+      simDate = d;
+      updatePositions();
+      if (playing) playBtn.onclick(); // pause on eclipse day
+      eclipsePanel.classList.remove('open');
+      focusBody('Earth', false);
+      showToast(`${icon} ${type} ${kind} eclipse · ${fmtDate(d)}<span class="tvis">Visible: ${vis}</span>`);
+    };
+    list.appendChild(row);
+  }
+}
+document.getElementById('eclipseBtn').onclick = () => {
+  buildEclipseList();
+  datePanel.classList.remove('open');
+  eclipsePanel.classList.toggle('open');
 };
 
 // Chips
