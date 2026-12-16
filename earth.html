@@ -92,6 +92,43 @@
   #loading.done { opacity: 0; pointer-events: none; }
   #loading .globe { font-size: 54px; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  #diveBtn { background: rgba(80,150,255,.45); border-color: rgba(160,200,255,.8); font-weight: 700; }
+  #cloudDive {
+    position: fixed; inset: 0; z-index: 30; background: #0a1420;
+    opacity: 0; pointer-events: none; transition: opacity .8s;
+  }
+  #cloudDive.open { opacity: 1; pointer-events: auto; }
+  #cloudDive canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #diveTop {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background: linear-gradient(rgba(4,6,13,.55), rgba(4,6,13,0));
+  }
+  #diveBack {
+    color: #fff; font-size: 17px; font-weight: 700; font-family: inherit;
+    background: rgba(10,12,20,.65); border: 1px solid rgba(255,255,255,.35);
+    padding: 12px 20px; border-radius: 999px; cursor: pointer; min-height: 48px;
+  }
+  #diveTitle { font-size: 17px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  #diveMsg {
+    position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; text-align: center;
+    padding: 24px; font-size: 17px; pointer-events: none;
+  }
+  #diveMsg .globe { font-size: 54px; animation: pulse 1.6s ease-in-out infinite; }
+  #diveHint {
+    position: absolute; left: 50%; bottom: calc(44px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); z-index: 2; white-space: nowrap;
+    background: rgba(10,12,20,.65); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px; padding: 8px 16px; font-size: 14px;
+    transition: opacity 1s; pointer-events: none;
+  }
+  #diveCredit {
+    position: absolute; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 2; font-size: 10px; color: rgba(255,255,255,.55);
+    text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none;
+  }
 </style>
 </head>
 <body>
@@ -111,6 +148,7 @@
     <button class="tbtn" id="launchBtn">🚀 Launches</button>
     <button class="tbtn on" id="planeBtn">✈️ Planes</button>
     <button class="tbtn on" id="cloudBtn">☁️ Clouds</button>
+    <button class="tbtn" id="diveBtn">☁️ Cloud Dive</button>
     <button class="tbtn on" id="spinBtn">⟳ Spin</button>
     <a class="tbtn" href="solar.html">🪐 Solar System</a>
   </div>
@@ -127,6 +165,17 @@
 <div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC · Launches: Launch Library 2<br>Planes: simulated on real airport routes</div>
 
 <div id="loading"><div class="globe">🌍</div><div>Building Earth…</div></div>
+
+<div id="cloudDive">
+  <div id="diveMsg"><div class="globe">☁️</div><div id="diveMsgText">Diving into the clouds…</div></div>
+  <div id="diveTop">
+    <button id="diveBack">← Earth</button>
+    <div id="diveTitle">☁️ Cloud Dive</div>
+    <div style="width:96px"></div>
+  </div>
+  <div id="diveHint">Drag to look around · pinch to zoom</div>
+  <div id="diveCredit">Clouds: Cloud Lab by Lovis Odin (MIT)</div>
+</div>
 
 <script type="importmap">
 { "imports": {
@@ -860,6 +909,160 @@ wireToggle('planeBtn', on => { planeGroup.visible = on; });
 wireToggle('cloudBtn', on => { clouds.visible = on; });
 wireToggle('spinBtn', on => { controls.autoRotate = on; });
 
+// ---------- Cloud Dive (Cloud Lab volumetric clouds, MIT) ----------
+// Full-screen fly-through on its own canvas. Engine loads lazily on first
+// tap; lighting rig + sun elevation follow the real local time of day.
+let diveActive = false;
+let diveCleanup = null;
+
+// Approximate solar elevation (degrees) for the viewer's timezone meridian
+// at a mid-latitude, from the same subsolar-point math as the terminator.
+function localSolarElevation(date) {
+  const sd = sunDirection(date);
+  const dec = Math.asin(sd.y);                       // solar declination
+  const subLon = Math.atan2(-sd.z, sd.x);            // subsolar longitude
+  const myLon = (-date.getTimezoneOffset() / 4) * D2R;
+  const hourAngle = myLon - subLon;
+  const lat = 35 * D2R;
+  const sinEl = Math.sin(lat) * Math.sin(dec) +
+    Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle);
+  return Math.asin(Math.max(-1, Math.min(1, sinEl))) / D2R;
+}
+
+function diveLighting(date) {
+  const el = localSolarElevation(date);
+  const morning = date.getHours() < 12;
+  let rig, label;
+  if (el > 25)       { rig = 'alpine'; label = '☀️ Midday sun'; }
+  else if (el > 12)  { rig = 'silver'; label = morning ? '🌤️ Morning light' : '🌤️ Afternoon light'; }
+  else if (el > 4)   { rig = morning ? 'dawn' : 'gold'; label = morning ? '🌅 Sunrise' : '🌇 Golden hour'; }
+  else if (el > -3)  { rig = 'ember';  label = morning ? '🌅 First light' : '🌆 Sunset afterglow'; }
+  else               { rig = 'moon';   label = '🌙 Moonlight'; }
+  // Real sun height, clamped to what each rig can render well.
+  const elevation = rig === 'moon' ? 11.5 : Math.max(1.5, Math.min(45, el));
+  return { rig, elevation, label };
+}
+
+async function startDive() {
+  if (diveActive) return;
+  diveActive = true;
+  const overlay = document.getElementById('cloudDive');
+  const msg = document.getElementById('diveMsg');
+  const msgText = document.getElementById('diveMsgText');
+  const hint = document.getElementById('diveHint');
+  overlay.classList.add('open');
+  msg.style.display = 'flex';
+  msgText.textContent = 'Diving into the clouds…';
+  hint.style.opacity = '1';
+
+  const canvas = document.createElement('canvas');
+  overlay.insertBefore(canvas, overlay.firstChild);
+
+  let renderer = null, raf = 0, stopped = false;
+  diveCleanup = () => {
+    stopped = true;
+    cancelAnimationFrame(raf);
+    if (renderer) { try { renderer.dispose(); } catch (e) { /* ignore */ } }
+    const ext = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    if (ext) ext.loseContext();
+    canvas.remove();
+    overlay.classList.remove('open');
+    diveActive = false;
+    diveCleanup = null;
+  };
+
+  try {
+    const engine = await import('./cloud-engine/index.mjs');
+    if (stopped) return;
+    // Cap resolution for phones: full-screen ray marching is heavy.
+    const scale = Math.min(devicePixelRatio || 1, 1.5);
+    const sizeCanvas = () => {
+      canvas.width = Math.round(innerWidth * scale);
+      canvas.height = Math.round(innerHeight * scale);
+    };
+    sizeCanvas();
+    renderer = await engine.createCloudRenderer(canvas);
+    if (stopped) { renderer.dispose(); return; }
+
+    const now = new Date();
+    const { rig, elevation, label } = diveLighting(now);
+    document.getElementById('diveTitle').textContent = '☁️ ' + label;
+    const daySeed = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    const sky = engine.scene({ cloud: 'cumulus', lighting: rig, elevation, seed: 1000 + daySeed });
+    const focus = engine.clouds.cumulus.focus;
+    const home = engine.frame('cumulus', canvas.width / canvas.height);
+    const homeDist = Math.hypot(
+      home.position[0] - focus[0], home.position[1] - focus[1], home.position[2] - focus[2]);
+
+    // Camera: slow auto orbit + push-in on entry; drag to look, pinch/wheel to zoom.
+    let yaw = 0, pitch = home.pitch, dist = homeDist * 1.7, distGoal = homeDist;
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0, lastTouch = 0;
+    const pointers = new Map();
+    canvas.addEventListener('pointerdown', e => {
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      dragging = true; lastX = e.clientX; lastY = e.clientY; lastTouch = performance.now();
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      lastTouch = performance.now();
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinchDist > 0) distGoal = Math.max(homeDist * 0.35, Math.min(homeDist * 1.8, distGoal * pinchDist / d));
+        pinchDist = d;
+      } else if (dragging) {
+        yaw -= (e.clientX - lastX) * 0.005;
+        pitch = Math.max(-0.9, Math.min(0.9, pitch + (e.clientY - lastY) * 0.004));
+        lastX = e.clientX; lastY = e.clientY;
+      }
+    });
+    const endPointer = e => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchDist = 0;
+      if (pointers.size === 0) dragging = false;
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      distGoal = Math.max(homeDist * 0.35, Math.min(homeDist * 1.8, distGoal * (1 + Math.sign(e.deltaY) * 0.08)));
+      lastTouch = performance.now();
+    }, { passive: false });
+
+    const onResize = () => { if (!stopped) sizeCanvas(); };
+    addEventListener('resize', onResize);
+    const prevCleanup = diveCleanup;
+    diveCleanup = () => { removeEventListener('resize', onResize); prevCleanup(); };
+
+    msg.style.display = 'none';
+    setTimeout(() => { hint.style.opacity = '0'; }, 5000);
+
+    let start = performance.now(), prev = start;
+    const draw = (ms) => {
+      if (stopped) return;
+      raf = requestAnimationFrame(draw);
+      const dt = Math.min((ms - prev) / 1000, 0.1);
+      prev = ms;
+      // Gentle auto-orbit when untouched for a few seconds.
+      if (!dragging && ms - lastTouch > 3000) yaw += dt * 0.03;
+      dist += (distGoal - dist) * Math.min(1, dt * 1.6);
+      const cam = engine.orbit(focus, dist, yaw, pitch, home.fov);
+      renderer.draw(sky, cam, (ms - start) / 1000, { quality: dragging ? 0 : 1 });
+    };
+    raf = requestAnimationFrame(draw);
+  } catch (err) {
+    if (stopped) return;
+    msg.style.display = 'flex';
+    msgText.textContent = '☁️ Cloud Dive needs WebGL 2, which this browser has turned off. Tap ← Earth to go back.';
+    hint.style.opacity = '0';
+  }
+}
+
+document.getElementById('diveBtn').onclick = startDive;
+document.getElementById('diveBack').onclick = () => { if (diveCleanup) diveCleanup(); };
+
 const clockEl = document.getElementById('clock');
 function tickClock() {
   const now = new Date();
@@ -882,6 +1085,7 @@ function animate() {
   const nowMs = performance.now();
   const dt = Math.min((nowMs - last) / 1000, 0.1);
   last = nowMs;
+  if (diveActive) return; // Cloud Dive owns the GPU while it's open
   const now = new Date();
 
   const sd = sunDirection(now);
