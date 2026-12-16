@@ -508,6 +508,7 @@ function focusBody(name, showCard = true) {
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.name === name));
 }
 function showInfo(name) {
+  lastInfoOpen = Date.now();
   const b = bodies[name], d = b.data;
   document.getElementById('infoName').textContent = d.name;
   document.getElementById('infoFact').textContent = d.fact;
@@ -653,6 +654,30 @@ document.getElementById('infoMore').onclick = () => {
   morePanel.classList.add('open');
 };
 document.getElementById('moreClose').onclick = () => morePanel.classList.remove('open');
+
+// tap outside a panel to close it (dragging to orbit doesn't count)
+let lastInfoOpen = 0;
+let tapDown = null;
+document.addEventListener('pointerdown', e => {
+  tapDown = { x: e.clientX, y: e.clientY, t: Date.now(),
+              outside: !e.target.closest('#info, #morePanel, #datePanel, #eclipsePanel, #controls, #chips, #topbar') };
+});
+document.addEventListener('pointerup', e => {
+  if (!tapDown || !tapDown.outside) return;
+  const moved = Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y);
+  const held = Date.now() - tapDown.t;
+  tapDown = null;
+  if (moved > 8 || held > 500) return; // it was a drag, not a tap
+  if (morePanel.classList.contains('open')) { morePanel.classList.remove('open'); return; }
+  document.getElementById('datePanel').classList.remove('open');
+  document.getElementById('eclipsePanel').classList.remove('open');
+  // if this same tap just selected a planet, the card was opened on purpose
+  if (infoEl.classList.contains('open') && Date.now() - lastInfoOpen > 150) {
+    infoEl.classList.remove('open');
+    focusName = null;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  }
+});
 
 document.getElementById('overviewBtn').onclick = () => {
   infoEl.classList.remove('open'); focusName = null;
