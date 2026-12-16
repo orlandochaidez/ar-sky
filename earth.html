@@ -109,6 +109,7 @@
     <button class="tbtn on" id="satBtn">🛰 Satellites</button>
     <button class="tbtn on" id="stormBtn">🌀 Hurricanes</button>
     <button class="tbtn" id="launchBtn">🚀 Launches</button>
+    <button class="tbtn on" id="planeBtn">✈️ Planes</button>
     <button class="tbtn on" id="cloudBtn">☁️ Clouds</button>
     <button class="tbtn on" id="spinBtn">⟳ Spin</button>
     <a class="tbtn" href="solar.html">🪐 Solar System</a>
@@ -123,7 +124,7 @@
 
 <div id="toast"></div>
 
-<div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC · Launches: Launch Library 2</div>
+<div id="credit">Textures: NASA · Day/night: real Sun position<br>Satellites: CelesTrak · Storms: NOAA NHC · Launches: Launch Library 2<br>Planes: simulated on real airport routes</div>
 
 <div id="loading"><div class="globe">🌍</div><div>Building Earth…</div></div>
 
@@ -702,19 +703,121 @@ function checkLiveLaunch() {
   }
 }
 
+// ---------- simulated plane traffic ----------
+// Live flight feeds block browser reads, so these are simulated planes
+// flying real routes between real airports (US-heavy), ~40x real speed.
+const AIRPORTS = [
+  // [code, lat, lon, isUS]
+  ['BFL', 35.43, -119.06, 1], ['LAX', 33.94, -118.41, 1], ['SFO', 37.62, -122.38, 1],
+  ['SAN', 32.73, -117.19, 1], ['LAS', 36.08, -115.15, 1], ['PHX', 33.44, -112.07, 1],
+  ['SLC', 40.79, -111.98, 1], ['DEN', 39.86, -104.67, 1], ['DFW', 32.90, -97.04, 1],
+  ['IAH', 29.99, -95.34, 1], ['AUS', 30.19, -97.67, 1], ['ORD', 41.97, -87.91, 1],
+  ['MSP', 44.88, -93.22, 1], ['STL', 38.75, -90.37, 1], ['MCI', 39.30, -94.71, 1],
+  ['ATL', 33.64, -84.43, 1], ['CLT', 35.21, -80.94, 1], ['BNA', 36.12, -86.68, 1],
+  ['DTW', 42.22, -83.36, 1], ['IND', 39.72, -86.29, 1], ['CMH', 40.00, -82.89, 1],
+  ['CLE', 41.41, -81.85, 1], ['PIT', 40.49, -80.23, 1], ['JFK', 40.64, -73.78, 1],
+  ['EWR', 40.69, -74.17, 1], ['BOS', 42.36, -71.01, 1], ['MIA', 25.79, -80.29, 1],
+  ['SEA', 47.45, -122.31, 1], ['PDX', 45.59, -122.60, 1], ['ANC', 61.17, -149.98, 1],
+  ['HNL', 21.32, -157.92, 1],
+  ['YYZ', 43.68, -79.63, 0], ['YVR', 49.19, -123.18, 0], ['MEX', 19.44, -99.07, 0],
+  ['LHR', 51.47, -0.45, 0], ['CDG', 49.01, 2.55, 0], ['FRA', 50.03, 8.56, 0],
+  ['NRT', 35.77, 140.39, 0], ['ICN', 37.46, 126.44, 0], ['SYD', -33.95, 151.18, 0],
+  ['GRU', -23.44, -46.47, 0]
+].map(([code, lat, lon, us]) => ({ code, lat, lon, us, dir: latLonDir(lat, lon) }));
+const US_AIRPORTS = AIRPORTS.filter(a => a.us);
+
+const planeGroup = new THREE.Group();
+scene.add(planeGroup);
+const PLANE_COUNT = 340;
+const planes = [];
+let planePoints = null, planeTrails = null;
+
+function pickRoute(from) {
+  for (let tries = 0; tries < 20; tries++) {
+    const pool = Math.random() < 0.78 ? US_AIRPORTS : AIRPORTS;
+    const to = pool[Math.floor(Math.random() * pool.length)];
+    if (to === from) continue;
+    const ang = from.dir.angleTo(to.dir);
+    const km = ang * 6371;
+    if (km < 160) continue;
+    return { from, to, ang, dur: km / (850 * 40) * 3600 }; // seconds at 40x speed
+  }
+  return pickRoute(from);
+}
+
+function initPlanes() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PLANE_COUNT * 3), 3));
+  planePoints = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.2, map: dotTexture(), transparent: true, depthWrite: false,
+    color: 0xffe9b8, sizeAttenuation: true
+  }));
+  planeGroup.add(planePoints);
+
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PLANE_COUNT * 2 * 3), 3));
+  planeTrails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({
+    color: 0xffd98a, transparent: true, opacity: 0.35, depthWrite: false
+  }));
+  planeTrails.frustumCulled = false;
+  planeGroup.add(planeTrails);
+
+  for (let i = 0; i < PLANE_COUNT; i++) {
+    const from = (Math.random() < 0.8 ? US_AIRPORTS : AIRPORTS)[
+      Math.floor(Math.random() * (Math.random() < 0.8 ? US_AIRPORTS.length : AIRPORTS.length))];
+    const route = pickRoute(from);
+    planes.push({ ...route, t: Math.random(), wait: 0 });
+  }
+}
+
+const _pa = new THREE.Vector3(), _pb = new THREE.Vector3();
+function planePos(p, t, out) {
+  const s = Math.sin(p.ang);
+  out.copy(p.from.dir).multiplyScalar(Math.sin((1 - t) * p.ang) / s)
+    .addScaledVector(p.to.dir, Math.sin(t * p.ang) / s);
+  const climb = Math.min(t / 0.08, 1), descend = Math.min((1 - t) / 0.08, 1);
+  const alt = R * 0.045 * Math.min(climb, descend);
+  return out.normalize().multiplyScalar(R + 0.03 + alt);
+}
+
+function updatePlanes(dt) {
+  if (!planePoints || !planeGroup.visible) return;
+  const attr = planePoints.geometry.getAttribute('position');
+  const tattr = planeTrails.geometry.getAttribute('position');
+  for (let i = 0; i < planes.length; i++) {
+    const p = planes[i];
+    if (p.wait > 0) {
+      p.wait -= dt;
+      if (p.wait <= 0) Object.assign(p, pickRoute(p.to), { t: 0 });
+    } else {
+      p.t += dt / p.dur;
+      if (p.t >= 1) { p.t = 1; p.wait = 2 + Math.random() * 6; }
+    }
+    planePos(p, p.t, _pa);
+    attr.setXYZ(i, _pa.x, _pa.y, _pa.z);
+    planePos(p, Math.max(0, p.t - 0.006), _pb);
+    tattr.setXYZ(i * 2, _pb.x, _pb.y, _pb.z);
+    tattr.setXYZ(i * 2 + 1, _pa.x, _pa.y, _pa.z);
+  }
+  attr.needsUpdate = true;
+  tattr.needsUpdate = true;
+}
+initPlanes();
+
 // ---------- UI ----------
 const statusEl = document.getElementById('status');
 let satCount = null, stormCount = null;
 function refreshStatus() {
   const parts = [];
-  if (satCount === null) parts.push('🛰 loading satellites…');
-  else if (satCount === 0) parts.push('🛰 satellite feed unavailable');
-  else parts.push(`🛰 ${satCount} satellites live`);
-  if (stormCount === null) parts.push('🌀 checking storms…');
-  else if (stormCount === 0) parts.push('🌀 no active hurricanes');
-  else parts.push(`🌀 ${stormCount} active storm${stormCount > 1 ? 's' : ''}`);
+  if (satCount === null) parts.push('🛰 loading…');
+  else if (satCount === 0) parts.push('🛰 sats unavailable');
+  else parts.push(`🛰 ${satCount} sats live`);
+  if (stormCount === null) parts.push('🌀 checking…');
+  else if (stormCount === 0) parts.push('🌀 no hurricanes');
+  else parts.push(`🌀 ${stormCount} storm${stormCount > 1 ? 's' : ''}`);
+  parts.push('✈️ sim planes');
   if (launches.length && launches[0].net - Date.now() < 48 * 3600 * 1000) {
-    parts.push(`🚀 next launch ${fmtCountdown(launches[0].net)}`);
+    parts.push(`🚀 ${fmtCountdown(launches[0].net)}`);
   }
   statusEl.textContent = parts.join('  ·  ');
 }
@@ -750,6 +853,7 @@ function wireToggle(id, fn) {
 }
 wireToggle('satBtn', on => { satGroup.visible = on; });
 wireToggle('stormBtn', on => { stormGroup.visible = on; });
+wireToggle('planeBtn', on => { planeGroup.visible = on; });
 wireToggle('cloudBtn', on => { clouds.visible = on; });
 wireToggle('spinBtn', on => { controls.autoRotate = on; });
 
@@ -783,6 +887,7 @@ function animate() {
   cloudUniforms.sunDir.value.copy(sd).applyAxisAngle(new THREE.Vector3(0, 1, 0), -clouds.rotation.y);
 
   updateSatellites(now);
+  updatePlanes(dt);
   updateRocket(dt);
   for (const s of stormSprites) s.material.rotation -= dt * 0.9;
 
