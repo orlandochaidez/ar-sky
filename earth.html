@@ -145,6 +145,9 @@ const D2R = Math.PI / 180;
 const R = 10;                       // Earth radius in scene units
 const KM_PER_UNIT = 6371 / R;       // true scale for satellite heights
 
+// never trap the user on the loading screen, whatever happens below
+setTimeout(() => document.getElementById('loading').classList.add('done'), 4000);
+
 // lat/lon (degrees) -> scene direction. Matches THREE SphereGeometry UV
 // mapping: lon 0 faces +x, lon +90E faces -z, north is +y.
 function latLonDir(lat, lon) {
@@ -763,8 +766,8 @@ function initPlanes() {
   planeGroup.add(planeTrails);
 
   for (let i = 0; i < PLANE_COUNT; i++) {
-    const from = (Math.random() < 0.8 ? US_AIRPORTS : AIRPORTS)[
-      Math.floor(Math.random() * (Math.random() < 0.8 ? US_AIRPORTS.length : AIRPORTS.length))];
+    const pool = Math.random() < 0.8 ? US_AIRPORTS : AIRPORTS;
+    const from = pool[Math.floor(Math.random() * pool.length)];
     const route = pickRoute(from);
     planes.push({ ...route, t: Math.random(), wait: 0 });
   }
