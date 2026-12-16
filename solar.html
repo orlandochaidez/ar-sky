@@ -74,6 +74,31 @@
     background: rgba(80,150,255,.4); border: 1px solid rgba(160,200,255,.7);
     border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600;
   }
+  #infoMore {
+    display: inline-block; margin-top: 12px; margin-left: 8px; color: #fff;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35);
+    border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  #morePanel {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 14;
+    background: rgba(10,12,20,.97); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 16px; padding: 18px 20px; display: none;
+    max-width: 560px; margin: 0 auto; max-height: 80vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #morePanel.open { display: block; }
+  #morePanel h2 { font-size: 22px; margin-bottom: 2px; padding-right: 32px; }
+  #morePanel .more-sub { color: #9db8d8; font-size: 13px; margin-bottom: 14px; }
+  #morePanel h3 {
+    font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+    color: #ffd479; margin: 16px 0 6px;
+  }
+  #morePanel p { font-size: 15px; line-height: 1.55; color: #e8eef7; margin-bottom: 8px; }
+  #moreClose {
+    position: absolute; top: 10px; right: 12px; background: none; border: none;
+    color: #aaa; font-size: 24px; cursor: pointer; padding: 4px 8px;
+  }
   #infoClose {
     position: absolute; top: 8px; right: 10px; background: none; border: none;
     color: #aaa; font-size: 20px; cursor: pointer; padding: 4px 8px;
@@ -146,7 +171,14 @@
   <div class="sub" id="infoSub"></div>
   <div class="stats" id="infoStats"></div>
   <div class="fact" id="infoFact"></div>
-  <a id="infoLink" href="earth.html" style="display:none">🌍 Open the live Earth page →</a>
+  <a id="infoLink" href="earth.html" style="display:none">🌍 Open the live Earth page →</a><button id="infoMore">More &gt;</button>
+</div>
+
+<div id="morePanel">
+  <button id="moreClose">&times;</button>
+  <h2 id="moreTitle"></h2>
+  <div class="more-sub" id="moreSub"></div>
+  <div id="moreBody"></div>
 </div>
 
 <div id="datePanel">
@@ -499,6 +531,113 @@ function showInfo(name) {
   infoEl.classList.add('open');
 }
 document.getElementById('infoClose').onclick = () => { infoEl.classList.remove('open'); focusName = null; document.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); };
+// ---- More > : name history, gods, and stories for every body ----
+const MORE_INFO = {
+  Sun: {
+    sub: 'Sol to the Romans, Helios to the Greeks',
+    sections: [
+      ['The name', 'Every culture named it for itself — "sun" comes from Old English sunne, and its symbol ☉ is a circle with a dot, one of the oldest signs humans ever drew. The Romans called the god Sol, the Greeks Helios. Sunday is literally "Sun\'s day," a leftover from when the week was named after the seven wandering lights in the sky.'],
+      ['The god', 'Helios was the all-seeing eye of the sky — nothing on Earth escaped his gaze, which made him the god oaths were sworn by. Every morning he climbed into a golden chariot pulled by four fire-breathing horses and drove it across the heavens, then sailed back east at night in a golden cup along the river Ocean.'],
+      ['The story', 'His son Phaethon begged to drive the chariot for one day to prove he was really the sun god\'s kid. He lost control of the horses — the chariot dipped and scorched the Earth, then swung high and froze it. Zeus had to strike him down with a thunderbolt to save the world. The Greeks said that\'s why parts of Africa are desert and why people there have dark skin.'],
+      ['Wild facts', 'The Sun holds 99.86% of all the mass in the solar system — everything else is rounding error. Light from its surface takes 8 minutes 20 seconds to reach you, but that energy was made in the core up to 170,000 years ago and spent all that time fighting its way out. Every second it fuses 600 million tons of hydrogen into helium.']
+    ]
+  },
+  Mercury: {
+    sub: 'Hermes to the Greeks — the messenger',
+    sections: [
+      ['The name', 'Named for the Roman messenger god because it\'s the fastest planet, whipping around the Sun in 88 days. Ancient astronomers actually thought it was two different stars — Apollo when it appeared in the morning, Hermes in the evening — before realizing it was one planet doing both.'],
+      ['The god', 'Hermes was the messenger of Olympus, god of travelers, merchants, thieves, and luck. He wore winged sandals and a winged cap, carried the caduceus staff, and was the only god who could travel freely between the living world, Olympus, and the underworld — he personally guided dead souls down.'],
+      ['The story', 'Hours after being born in a cave, baby Hermes crawled out, found a tortoise, and invented the lyre from its shell. Then he stole 50 of Apollo\'s sacred cattle, walking them backward to confuse the tracks. When Apollo confronted him, Hermes played the lyre so beautifully that Apollo traded the whole herd for the instrument. Born a thief, became a god by dinner.'],
+      ['Wild facts', 'A year on Mercury is 88 Earth days, but a single day-night cycle takes 176 Earth days — the day is twice as long as the year. It\'s also shrinking: as its huge iron core cools, the whole planet is wrinkling like a dried apple. Despite being closest to the Sun, it has water ice hiding in permanently shadowed craters.']
+    ]
+  },
+  Venus: {
+    sub: 'Aphrodite to the Greeks — goddess of love',
+    sections: [
+      ['The name', 'The brightest thing in the sky after the Sun and Moon, so it got named for the goddess of love and beauty. Like Mercury it was once thought to be two stars — Phosphorus the morning star and Hesperus the evening star. The Maya tracked it so carefully they built a calendar around its cycle and timed wars to its rising.'],
+      ['The god', 'Aphrodite\'s birth is the wildest in mythology. When Cronus (Saturn) castrated his father Uranus and threw the pieces into the sea, foam gathered around them — and Aphrodite rose from the foam, fully grown, on a shell. Her name literally means "foam-born." She was older than Zeus and every Olympian, which is why even Zeus couldn\'t fully control her.'],
+      ['The story', 'Aphrodite was married to Hephaestus, the blacksmith god, but carried on with Ares (Mars), god of war. Hephaestus forged an unbreakable net, caught them together in bed, and dragged the whole of Olympus in to laugh at them. Her son with Ares was Eros — Cupid. Love and war, literally in bed together.'],
+      ['Wild facts', 'Venus spins backward compared to almost every other planet, and so slowly that its day is longer than its year. A runaway greenhouse effect makes it the hottest planet — 464°C, hot enough to melt lead, with crushing pressure and sulfuric acid rain. It\'s the only planet named after a female god.']
+    ]
+  },
+  Earth: {
+    sub: 'Gaia to the Greeks — the mother of everything',
+    sections: [
+      ['The name', 'The only planet not named after a god. "Earth" comes from Old English eorþe — just "the ground." Every other planet got a Roman god; ours got dirt. Fitting, honestly, since the Greek earth goddess Gaia IS the ground.'],
+      ['The god', 'Gaia was there before the gods. In Hesiod\'s telling, first came Chaos, then Gaia — the Earth herself, broad-breasted, the foundation everything stands on. She gave birth to Uranus (the sky) to cover her, then married her own son, and together they made the Titans, the Cyclopes, and the hundred-handed giants. Every god in Greek myth descends from her.'],
+      ['The story', 'Uranus hated his children and shoved them back inside Gaia as they were born, causing her agony. So Gaia forged a sickle of flint and asked her sons who would ambush their father. Only Cronus — Saturn — volunteered. That one act set off the whole chain: Cronus ruling, eating his own kids, Zeus overthrowing him. All of Greek mythology is a family feud Gaia started.'],
+      ['Wild facts', 'Earth is the densest planet in the solar system. It\'s the only one with liquid water oceans on the surface, plate tectonics, and — as far as anyone can tell — life. The Moon is drifting away 3.8 cm a year; hundreds of millions of years ago it loomed much bigger in the sky and days were only about 22 hours.']
+    ]
+  },
+  Mars: {
+    sub: 'Ares to the Greeks — god of war',
+    sections: [
+      ['The name', 'Named for the Roman war god because of its blood-red color — which is literally rust: iron oxide dust covering the whole planet. The Babylonians called it Nergal, god of death and pestilence. March is named after Mars, because spring was when armies marched back to war.'],
+      ['The god', 'Ares was war at its ugliest — not Athena\'s strategy and honor, but bloodlust, panic, and slaughter. Even Zeus told him "you are the most hateful of all gods to me." His two sons rode with him into battle: Phobos (Fear) and Deimos (Terror) — and those are exactly the names of Mars\' two moons.'],
+      ['The story', 'Romans claimed Ares fathered Romulus and Remus, the twin founders of Rome, with the priestess Rhea Silvia. That made Mars the father of the Roman people — which is why Rome, an empire built on conquest, honored him far more than the Greeks ever did. After Jupiter, he was their most important god.'],
+      ['Wild facts', 'Olympus Mons on Mars is the tallest volcano in the solar system — nearly three times Everest, about the size of France. Mars once had rivers, lakes, and probably an ocean. Its moons Phobos and Deimos are lumpy captured asteroids; Phobos is spiraling inward and will one day crash or shred into a ring.']
+    ]
+  },
+  Jupiter: {
+    sub: 'Zeus to the Greeks — king of the gods',
+    sections: [
+      ['The name', 'The biggest, brightest wanderer got the king of the gods. Jupiter comes from "sky father" — the same root as Zeus Pater. When Galileo pointed his telescope at it in 1610 and saw four moons orbiting it, it proved not everything circles Earth, and it helped get him in serious trouble with the Church.'],
+      ['The god', 'Zeus overthrew his father Cronus, won the ten-year war against the Titans, and divided the universe with his brothers — Zeus took the sky, Poseidon the sea, Hades the underworld. His weapon was the thunderbolt, forged by the Cyclopes. He was also notorious: half of Greek mythology is Zeus transforming into a bull, a swan, a shower of gold, anything, to chase someone.'],
+      ['The story', 'Jupiter\'s four big moons are named Io, Europa, Ganymede, and Callisto — all lovers of Zeus. His wife Hera hunted them relentlessly; Io was turned into a cow and tormented by a gadfly across continents, Callisto into a bear. Ganymede, the cupbearer, got a constellation too — Aquarius. The planet\'s family drama is baked right into its moon names.'],
+      ['Wild facts', 'Jupiter is more massive than every other planet combined, twice over. The Great Red Spot is a storm wider than Earth that has raged for at least 190 years, probably much longer. Its moon Ganymede is bigger than Mercury. Europa likely hides a global ocean under its ice — one of the best places to look for alien life.']
+    ]
+  },
+  Saturn: {
+    sub: 'Cronus to the Greeks — the Titan king who ate his kids',
+    sections: [
+      ['The name', 'Named for the Roman god of agriculture and time — Saturnalia, his winter festival, was Rome\'s biggest party: gifts, feasting, masters serving slaves. A lot of Christmas traditions trace back to it. Saturday is Saturn\'s day. The Greeks knew him as Cronus, king of the Titans.'],
+      ['The god', 'Cronus was the youngest Titan, son of Gaia (Earth) and Uranus (Sky). He ambushed and castrated his father with a flint sickle to free his siblings, then took the throne — and promptly became a tyrant himself. A prophecy said his own child would overthrow him, so every time his wife Rhea gave birth, Cronus swallowed the baby whole.'],
+      ['The story', 'Rhea hid the sixth child, Zeus, in a cave on Crete and fed Cronus a stone wrapped in swaddling clothes instead. Zeus grew up, slipped his father a potion that made him vomit up the five swallowed siblings — Hades, Poseidon, Hera, Demeter, Hestia, all alive — then led them in a ten-year war, the Titanomachy, that ended with Cronus and the Titans thrown into Tartarus. The prophecy came true because he tried to stop it.'],
+      ['Wild facts', 'Saturn\'s rings are almost pure water ice — billions of chunks from grains to house-sized boulders, spread 280,000 km wide but in places only about 10 meters thick. The planet itself is so light it would float in a big enough ocean. Its moon Enceladus sprays geysers from a hidden ocean, and Titan has lakes of liquid methane.']
+    ]
+  },
+  Uranus: {
+    sub: 'Ouranos to the Greeks — the primordial sky',
+    sections: [
+      ['The name', 'The only planet named for a Greek god instead of a Roman one. When William Herschel discovered it in 1781 — the first planet ever found with a telescope — he tried to name it Georgium Sidus, "George\'s Star," after King George III. Astronomers outside England refused, and Johann Bode\'s suggestion Uranus, father of Saturn, grandfather of Jupiter, eventually won. It took 70 years to settle.'],
+      ['The god', 'Ouranos was the sky itself, born from Gaia (Earth) and then her husband. He was the first ruler of the universe — father of the twelve Titans, the one-eyed Cyclopes, and the hundred-handed giants. But he hated his children and imprisoned them inside Gaia\'s body, which is what set the whole mythological war machine in motion.'],
+      ['The story', 'Gaia forged a sickle and armed her son Cronus (Saturn), who ambushed Uranus and castrated him, throwing the pieces into the sea. From the blood that fell on Earth came the Furies and the giants; from the foam in the sea rose Aphrodite — Venus. So the sky god\'s downfall literally created the goddess of love. With his last words Uranus cursed Cronus: your own child will do the same to you. It came true.'],
+      ['Wild facts', 'Uranus rolls around the Sun on its side, tilted 98 degrees — probably knocked over by an Earth-sized collision long ago. Its poles take turns facing the Sun for 21-year seasons. It\'s the coldest planetary atmosphere ever measured, -224°C, and it rains diamonds deep inside: the pressure crushes methane into diamond crystals that sink toward the core.']
+    ]
+  },
+  Neptune: {
+    sub: 'Poseidon to the Greeks — god of the sea',
+    sections: [
+      ['The name', 'Named for the Roman sea god because of its deep blue color. It\'s the only planet found by math before anyone saw it: Uranus kept wobbling off its predicted path, so Urbain Le Verrier calculated where an unseen planet must be pulling it, and Johann Galle found Neptune within a degree of the predicted spot in 1846. It took one night.'],
+      ['The god', 'Poseidon ruled the sea with his trident — he could raise storms, shatter ships, and shake the Earth itself; the Greeks called him "Earth-shaker" and blamed him for earthquakes. He also created the first horse, which is why horses were sacred to him. He and Athena once competed to be patron of Athens: he offered a salt spring, she offered the olive tree. She won.'],
+      ['The story', 'Poseidon\'s temper drives the Odyssey — Odysseus blinded his son the Cyclops Polyphemus, so Poseidon spent ten years making sure the voyage home was hell. He also fathered the hero Theseus, the winged horse Pegasus (with Medusa), and Triton, his merman son and herald — whose name Neptune\'s biggest moon carries.'],
+      ['Wild facts', 'Neptune has the fastest winds in the solar system — up to 2,100 km/h, nine times faster than Earth\'s worst hurricanes. Its moon Triton orbits backward, the only big moon that does, meaning Neptune captured it from the Kuiper Belt — and Triton is slowly spiraling in to be torn into a ring. Neptune has completed exactly one orbit since its discovery, finishing in 2011.']
+    ]
+  },
+  Moon: {
+    sub: 'Luna to the Romans, Selene to the Greeks',
+    sections: [
+      ['The name', '"Moon" comes from an old word for "month" — the Moon was humanity\'s first calendar, and months still roughly follow its cycle. Monday is Moon\'s day. The Romans called the goddess Luna; the Greeks Selene, sister of Helios the sun. Later the moon goddess merged with Artemis, twin of Apollo.'],
+      ['The god', 'Selene drove a silver chariot across the night sky, pulled by two horses (or sometimes oxen), wearing a crescent crown. She was the all-seeing eye of the night the way her brother Helios was by day — and like him, she saw everything, including the secret Hades kidnapping Persephone, which she reported to Demeter.'],
+      ['The story', 'Selene fell in love with Endymion, a mortal shepherd so beautiful she couldn\'t bear to watch him age. Zeus granted him eternal youth — at the price of eternal sleep in a cave on Mount Latmus. Every night Selene comes down to visit him as he sleeps forever. The Greeks said their fifty daughters were the fifty months of the Olympiad cycle.'],
+      ['Wild facts', 'The Moon was likely born from a Mars-sized world called Theia smashing into the young Earth 4.5 billion years ago — the debris re-formed into the Moon, which is why its rocks match Earth\'s so closely. It\'s drifting away 3.8 cm a year. And it\'s tidally locked: it spins exactly once per orbit, so we only ever see one face — the far side was unseen until a Soviet probe photographed it in 1959.']
+    ]
+  }
+};
+
+const morePanel = document.getElementById('morePanel');
+document.getElementById('infoMore').onclick = () => {
+  if (!focusName || !MORE_INFO[focusName]) return;
+  const m = MORE_INFO[focusName];
+  document.getElementById('moreTitle').textContent = bodies[focusName].data.name;
+  document.getElementById('moreSub').textContent = m.sub;
+  document.getElementById('moreBody').innerHTML =
+    m.sections.map(([h, p]) => `<h3>${h}</h3><p>${p}</p>`).join('');
+  morePanel.scrollTop = 0;
+  morePanel.classList.add('open');
+};
+document.getElementById('moreClose').onclick = () => morePanel.classList.remove('open');
+
 document.getElementById('overviewBtn').onclick = () => {
   infoEl.classList.remove('open'); focusName = null;
   document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
