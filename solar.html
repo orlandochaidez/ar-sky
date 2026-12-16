@@ -282,14 +282,14 @@ function moonLonLat(date) {
 // ---- Planet data ----
 const TEX = 'https://cdn.jsdelivr.net/gh/jeromeetienne/threex.planets@master/images/';
 const PLANETS = [
-  { name: 'Mercury', tex: TEX + 'mercurymap.jpg', rEarth: 0.383, tilt: 0.03, rotDays: 58.6, year: '88 days', day: '59 Earth days', moons: 0, color: '#9c8e82', fb: ['#8a8a8a', '#7a7a7a'], fact: 'Wildest temperature swings in the solar system: -180°C at night to 430°C by day.' },
-  { name: 'Venus', tex: TEX + 'venusmap.jpg', rEarth: 0.949, tilt: 177.4, rotDays: -243, year: '225 days', day: '243 Earth days', moons: 0, color: '#e3c184', fb: ['#d8b98a', '#e8cc9e'], fact: 'Hottest planet in the solar system — 465°C under crushing carbon-dioxide skies. It spins backwards.' },
+  { name: 'Mercury', tex: TEX + 'mercurymap.jpg', rEarth: 0.383, tilt: 0.03, rotDays: 58.6, year: '88 days', day: '59 Earth days', moons: 0, color: '#9c8e82', fb: ['#8a8a8a', '#7a7a7a'], fact: 'Wildest temperature swings in the solar system: -180°C (-290°F) at night to 430°C (806°F) by day.' },
+  { name: 'Venus', tex: TEX + 'venusmap.jpg', rEarth: 0.949, tilt: 177.4, rotDays: -243, year: '225 days', day: '243 Earth days', moons: 0, color: '#e3c184', fb: ['#d8b98a', '#e8cc9e'], fact: 'Hottest planet in the solar system — 465°C (869°F) under crushing carbon-dioxide skies. It spins backwards.' },
   { name: 'Earth', tex: 'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-day.jpg', rEarth: 1, tilt: 23.4, rotDays: 1, year: '365.25 days', day: '24 hours', moons: 1, color: '#4a9eff', fb: ['#2f6fb2', '#3f8f4f'], fact: 'The only known world with life — and liquid-water oceans covering 71% of it.' },
   { name: 'Mars', tex: TEX + 'marsmap1k.jpg', rEarth: 0.532, tilt: 25.2, rotDays: 1.03, year: '687 days', day: '24.6 hours', moons: 2, color: '#c1553b', fb: ['#b5533c', '#a34a30'], fact: 'Home to Olympus Mons, a volcano nearly 3 times the height of Everest.' },
   { name: 'Jupiter', tex: TEX + 'jupitermap.jpg', rEarth: 10.97, tilt: 3.1, rotDays: 0.41, year: '11.9 years', day: '9.9 hours', moons: 95, color: '#d8b48f', fb: ['#d8b48f', '#b98a5e', '#e8d0a8', '#c49a6a'], fact: 'The Great Red Spot is a storm wider than Earth that has raged for centuries.' },
   { name: 'Saturn', tex: TEX + 'saturnmap.jpg', rEarth: 9.14, tilt: 26.7, rotDays: 0.44, year: '29.4 years', day: '10.7 hours', moons: 274, rings: true, color: '#e3cf9e', fb: ['#e3cf9e', '#d9bd7a', '#cbb27a'], fact: 'Its rings are billions of chunks of ice — some as small as grains of sand.' },
   { name: 'Uranus', tex: TEX + 'uranusmap.jpg', rEarth: 3.98, tilt: 97.8, rotDays: 0.72, year: '84 years', day: '17.2 hours', moons: 29, color: '#9fd8dd', fb: ['#9fd8dd', '#8ec9d4'], fact: 'Tipped on its side — it rolls around the Sun at a 98° tilt, likely from an ancient collision.' },
-  { name: 'Neptune', tex: TEX + 'neptunemap.jpg', rEarth: 3.86, tilt: 28.3, rotDays: 0.67, year: '164.8 years', day: '16.1 hours', moons: 16, color: '#4f7dd9', fb: ['#4f7dd9', '#3f6cc0', '#5f8de8'], fact: 'Fastest winds in the solar system — up to 2,100 km/h, supersonic.' },
+  { name: 'Neptune', tex: TEX + 'neptunemap.jpg', rEarth: 3.86, tilt: 28.3, rotDays: 0.67, year: '164.8 years', day: '16.1 hours', moons: 16, color: '#4f7dd9', fb: ['#4f7dd9', '#3f6cc0', '#5f8de8'], fact: 'Fastest winds in the solar system — up to 1,300 mph (2,100 km/h), supersonic.' },
 ];
 const MOON = { name: 'Moon', tex: TEX + 'moonmap1k.jpg', color: '#c9c9c9', fb: ['#b5b5b5', '#a8a8a8'],
   fact: 'Tidally locked — it spins once per orbit, so its day and its year are both 27.3 days. It also drifts 3.8 cm farther from Earth every year.', year: '27.3 days', day: '27.3 days', moons: 0 };
@@ -507,21 +507,62 @@ function focusBody(name, showCard = true) {
   if (showCard) showInfo(name); else infoEl.classList.remove('open');
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.name === name));
 }
+
+// Spin speed at the equator + surface gravity (x Earth) per body.
+const SPEED_FACTS = {
+  Sun:     { spinMph: 4467,  spinKmh: 7189,  grav: 27.94 },
+  Mercury: { spinMph: 6.7,   spinKmh: 10.8,  grav: 0.378 },
+  Venus:   { spinMph: 4.0,   spinKmh: 6.5,   grav: 0.905, spinNote: ' backwards' },
+  Earth:   { spinMph: 1037,  spinKmh: 1670,  grav: 1 },
+  Mars:    { spinMph: 537,   spinKmh: 864,   grav: 0.379 },
+  Jupiter: { spinMph: 28000, spinKmh: 45000, grav: 2.528 },
+  Saturn:  { spinMph: 22000, spinKmh: 35500, grav: 1.065 },
+  Uranus:  { spinMph: 5800,  spinKmh: 9300,  grav: 0.886 },
+  Neptune: { spinMph: 6000,  spinKmh: 9650,  grav: 1.137 },
+  Moon:    { spinMph: 10.3,  spinKmh: 16.6,  grav: 0.166 },
+};
+const fmtNum = x => Math.round(x).toLocaleString('en-US');
+const fmtDistM = au => `${fmtNum(au * AU_KM / 1e6)}M km (${fmtNum(au * AU_KM * 0.621371 / 1e6)}M mi)`;
+function fmtLightTime(au) {
+  const s = au * 499.005; // seconds for light to cross 1 AU
+  if (s < 90) return `${s.toFixed(1)} sec`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+  return `${Math.floor(s / 3600)}h ${Math.round(s % 3600 / 60)}m`;
+}
+
 function showInfo(name) {
   lastInfoOpen = Date.now();
   const b = bodies[name], d = b.data;
   document.getElementById('infoName').textContent = d.name;
   document.getElementById('infoFact').textContent = d.fact;
   const stats = [];
+  const sf = SPEED_FACTS[name];
   if (name !== 'Sun' && name !== 'Moon') {
     const q = keplerPos(name, simDate);
     const r = Math.hypot(q.x, q.y, q.z);
-    stats.push(['Distance from Sun', `<b>${r.toFixed(2)} AU</b> · ${(r * AU_KM / 1e6).toFixed(0)}M km`]);
-    const eq = keplerPos('Earth', simDate);
-    const de = Math.hypot(q.x - eq.x, q.y - eq.y, q.z - eq.z);
-    stats.push(['Distance from Earth', `<b>${de.toFixed(2)} AU</b> · ${(de * AU_KM / 1e6).toFixed(0)}M km`]);
+    stats.push(['Distance from Sun', `<b>${r.toFixed(2)} AU</b> · ${fmtDistM(r)}`]);
+    if (name !== 'Earth') {
+      const eq = keplerPos('Earth', simDate);
+      const de = Math.hypot(q.x - eq.x, q.y - eq.y, q.z - eq.z);
+      stats.push(['Distance from Earth', `<b>${de.toFixed(2)} AU</b> · ${fmtDistM(de)}`]);
+    }
+    // live orbital speed from vis-viva: v = sqrt(GM(2/r - 1/a))
+    const aAU = ELEMENTS[name][0];
+    const vKms = Math.sqrt(1.32712440018e11 * (2 / (r * AU_KM) - 1 / (aAU * AU_KM)));
+    stats.push(['Orbit speed', `<b>${fmtNum(vKms * 2236.94)} mph</b> (${vKms.toFixed(1)} km/s)`]);
+    stats.push(['Sunlight trip', `<b>${fmtLightTime(r)}</b> from the Sun`]);
   } else if (name === 'Moon') {
-    stats.push(['Distance from Earth', '<b>384,400 km</b> (avg)']);
+    stats.push(['Distance from Earth', '<b>384,400 km</b> (238,900 mi) avg']);
+    stats.push(['Orbit speed', '<b>2,288 mph</b> (1.0 km/s)']);
+    stats.push(['Light trip', '<b>1.3 sec</b> from Earth']);
+  } else if (name === 'Sun') {
+    stats.push(['Galactic orbit', '<b>514,000 mph</b> (230 km/s)']);
+    stats.push(['Escape velocity', '<b>1.38M mph</b> (617 km/s)']);
+    stats.push(['Light to Earth', '<b>8m 20s</b>']);
+  }
+  if (sf) {
+    stats.push(['Spin speed', `<b>${fmtNum(sf.spinMph)} mph</b> (${fmtNum(sf.spinKmh)} km/h)${sf.spinNote || ''}`]);
+    stats.push(['Gravity', `<b>${sf.grav}× Earth</b> · 150 lb → ${fmtNum(150 * sf.grav)} lb`]);
   }
   stats.push(['Year', `<b>${d.year}</b>`]);
   stats.push(['Day', `<b>${d.day}</b>`]);
