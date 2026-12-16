@@ -950,7 +950,8 @@ wireToggle('spinBtn', on => { controls.autoRotate = on; });
 
 // ---------- Cloud Dive (Cloud Lab volumetric clouds, MIT) ----------
 // Full-screen fly-through on its own canvas. Engine loads lazily on first
-// tap; lighting rig + sun elevation follow the real local time of day.
+// tap; lighting rig + sun elevation follow the real local time of day and
+// keep tracking it live while the dive is open (real sunset, real time).
 let diveActive = false;
 let diveCleanup = null;
 let diveShuffle = null; // set while a dive is running
@@ -1014,8 +1015,10 @@ async function startDive() {
   overlay.insertBefore(canvas, overlay.firstChild);
 
   let renderer = null, raf = 0, stopped = false;
+  let restoreSun = null; // set once the engine loads (live-sun color blend)
   diveCleanup = () => {
     stopped = true;
+    if (restoreSun) restoreSun();
     cancelAnimationFrame(raf);
     if (renderer) { try { renderer.dispose(); } catch (e) { /* ignore */ } }
     const ext = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
@@ -1042,6 +1045,105 @@ async function startDive() {
     renderer = await engine.createCloudRenderer(canvas);
     if (stopped) { renderer.dispose(); return; }
 
+    // ---- Live sun ----
+    // While the dive is open the sun keeps moving with the real sky:
+    // elevation/bearing ease toward the true solar position and rig colors
+    // crossfade at boundaries (gold -> ember -> moon...), so leaving it
+    // open through sunset darkens in real time. Engine facts that shape
+    // this: rig colors are plain shader uniforms (free to blend every
+    // frame), but any elevation/bearing change re-bakes the engine's
+    // lighting volume — small (96x72x96), still not free every frame —
+    // so sun angles commit at most every 4s. The sun moves ~0.25°/min,
+    // so a 4s commit cadence is far below visible step size.
+    const diveLightEl = document.getElementById('diveLight');
+    const origLighting = JSON.parse(JSON.stringify(engine.lighting));
+    const LAMP_COLORS = ['zenith', 'horizon', 'below', 'direct', 'sky', 'bounce'];
+    const snapshotLamp = (lamp) => {
+      const snap = { mist: lamp.mist, halo: lamp.halo };
+      for (const f of LAMP_COLORS) snap[f] = [...lamp[f]];
+      return snap;
+    };
+    const restoreLighting = () => {
+      for (const rig of Object.keys(origLighting)) {
+        const dst = engine.lighting[rig], orig = origLighting[rig];
+        for (const f of LAMP_COLORS) dst[f] = [...orig[f]];
+        dst.mist = orig.mist; dst.halo = orig.halo;
+      }
+    };
+    restoreSun = restoreLighting;
+    let sunRig = null, sunLabel = '', sunTarget = null, sunTransition = null;
+    let dispElevation = 0, dispBearing = 0;
+    let lastSunCheck = 0, lastSunCommit = 0, lastSunFrame = performance.now();
+    // Snap the sun to right now (dive entry / shuffle / picker / tab return).
+    const setSunImmediate = () => {
+      restoreLighting();
+      sunTransition = null;
+      sunTarget = diveLighting(new Date());
+      sunRig = sunTarget.rig;
+      sunLabel = sunTarget.label;
+      dispElevation = sunTarget.elevation;
+      dispBearing = origLighting[sunRig].bearing;
+      diveLightEl.textContent = '· ' + sunLabel;
+      lastSunCheck = lastSunCommit = performance.now();
+    };
+    const updateLiveSun = (nowMs) => {
+      const gap = nowMs - lastSunFrame;
+      lastSunFrame = nowMs;
+      if (gap > 60000) { // tab hidden / long pause: snap to the current sky
+        setSunImmediate();
+        sky.lighting = sunRig; sky.elevation = dispElevation; sky.bearing = dispBearing;
+        return;
+      }
+      if (nowMs - lastSunCheck > 2000) {
+        lastSunCheck = nowMs;
+        sunTarget = diveLighting(new Date());
+        if (sunTarget.label !== sunLabel) {
+          sunLabel = sunTarget.label;
+          diveLightEl.textContent = '· ' + sunLabel;
+        }
+        if (sunTarget.rig !== sunRig && !sunTransition) {
+          sunTransition = { to: sunTarget.rig, t0: nowMs, dur: 90000,
+            from: snapshotLamp(engine.lighting[sunRig]) };
+        }
+      }
+      const dt = Math.min(gap / 1000, 2);
+      // Ease displayed sun angles toward the true position. Elevation tau
+      // 25s (lags the real sun by ~0.1° at sunset, invisible); bearing tau
+      // 60s so a rig change arcs the light around slowly instead of jumping.
+      dispElevation += (sunTarget.elevation - dispElevation) * (1 - Math.exp(-dt / 25));
+      let dBearing = origLighting[sunTarget.rig].bearing - dispBearing;
+      dBearing = ((dBearing + 540) % 360) - 180; // shortest way around
+      dispBearing += dBearing * (1 - Math.exp(-dt / 60));
+      // Rig crossfade: blend the current rig's colors toward the next rig
+      // in place (uniforms only, no re-bake), then swap rig names and
+      // restore the borrowed rig's authored colors.
+      if (sunTransition) {
+        const p = Math.min(1, (nowMs - sunTransition.t0) / sunTransition.dur);
+        const s = p * p * (3 - 2 * p); // smoothstep
+        const dst = engine.lighting[sunRig], from = sunTransition.from;
+        const to = origLighting[sunTransition.to];
+        for (const f of LAMP_COLORS)
+          for (let i = 0; i < 3; i++) dst[f][i] = from[f][i] + (to[f][i] - from[f][i]) * s;
+        dst.mist = from.mist + (to.mist - from.mist) * s;
+        dst.halo = from.halo + (to.halo - from.halo) * s;
+        if (p >= 1) {
+          restoreLighting();
+          sunRig = sunTransition.to;
+          sky.lighting = sunRig;
+          sunTransition = null;
+        }
+      }
+      // Commit sun angles at most every 4s (each commit re-bakes the
+      // lighting volume once; colors above already morph every frame).
+      if (nowMs - lastSunCommit > 4000 &&
+          (Math.abs(dispElevation - sky.elevation) > 0.01 ||
+           Math.abs(dispBearing - sky.bearing) > 0.1)) {
+        sky.elevation = dispElevation;
+        sky.bearing = dispBearing;
+        lastSunCommit = nowMs;
+      }
+    };
+
     // A fresh cloud family + seed every dive; light stays matched to the
     // real local time of day. Shuffle reuses this same renderer — the
     // engine re-bakes the volume in place when cloud/seed changes.
@@ -1050,12 +1152,11 @@ async function startDive() {
     const applyCloud = (pushIn, chosen) => {
       const cloud = chosen || pickDiveCloud();
       lastDiveCloud = cloud; // shuffle won't immediately re-pick this one
-      const { rig, elevation, label } = diveLighting(new Date());
+      setSunImmediate(); // correct sun right away; live tracking takes over
       document.getElementById('diveCloudName').textContent = engine.clouds[cloud].name;
-      document.getElementById('diveLight').textContent = '· ' + label;
       markDiveCloudMenu(cloud);
-      sky = engine.scene({ cloud, lighting: rig, elevation,
-        seed: Math.floor(Math.random() * 1000000) });
+      sky = engine.scene({ cloud, lighting: sunRig, elevation: dispElevation,
+        bearing: dispBearing, seed: Math.floor(Math.random() * 1000000) });
       focus = engine.clouds[cloud].focus;
       home = engine.frame(cloud, canvas.width / canvas.height);
       homeDist = Math.hypot(
@@ -1137,6 +1238,7 @@ async function startDive() {
       // Gentle auto-orbit when untouched for a few seconds.
       if (!dragging && ms - lastTouch > 3000) yaw += dt * 0.03;
       dist += (distGoal - dist) * Math.min(1, dt * 1.6);
+      updateLiveSun(ms);
       const cam = engine.orbit(focus, dist, yaw, pitch, home.fov);
       renderer.draw(sky, cam, (ms - start) / 1000, { quality: dragging ? 0 : 1 });
     };
