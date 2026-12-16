@@ -625,6 +625,21 @@ const MORE_INFO = {
   }
 };
 
+
+// Weekday names + names in other cultures, shown as a fifth More section.
+const NAME_NOTES = {
+  Sun: 'Sunday keeps the Sun in English and German (Sonntag), but Spanish domingo and French dimanche mean "the Lord\'s day" — the Church renamed it. Japanese kept it pure: 日曜日 is literally "Sun day." The order of the whole week comes from an ancient system called planetary hours: astrologers assigned each hour to a planet in a fixed cycle, and whichever planet ruled the first hour of the day named the day. That\'s why the week runs Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn — it looks random, but it\'s math.',
+  Moon: 'Monday is Moon\'s day, and the Romance languages kept it clean: Spanish lunes, French lundi, Italian lunedì — all Moon. Japanese too: 月曜日, "Moon day." The Moon was one of the seven "wandering lights" the ancients could see moving against the stars, and those seven became the seven days. The word "month" itself comes from "moon" — the calendar started as counting moons.',
+  Mars: 'Spanish martes, French mardi, Italian martedì — all Mars\' day. But English Tuesday is named for Tiw, better known by his Norse name Tyr, the one-handed god of war and justice who sacrificed his hand to bind the wolf Fenrir. When Germanic peoples adopted the Roman week, they swapped in their own war god for Mars. March is also Mars\' month — the Roman year originally started in March, when armies marched back to war.',
+  Mercury: 'Spanish miércoles, French mercredi, Italian mercoledì — Mercury\'s day, straight from the Roman name. English Wednesday is Woden\'s day — Woden is Odin, chief of the Norse gods, swapped in for Mercury because both were gods of wisdom, travelers, and trickery. German went a third way: Mittwoch just means "midweek," after the Church pushed to drop the pagan god. In Chinese and Japanese, Mercury is 水星 — "water star," one of five planets named for the five elements.',
+  Jupiter: 'Spanish jueves, French jeudi, Italian giovedì — Jupiter\'s day (giovedì comes from Jove, Jupiter\'s other name). English Thursday is Thor\'s day, and it\'s the cleanest swap in the week: thunder god for thunder god. Thor\'s hammer and Zeus\'s thunderbolt were the same idea in two cultures. In Chinese and Japanese Jupiter is 木星, "wood star."',
+  Venus: 'Spanish viernes, French vendredi, Italian venerdì — Venus\' day. English Friday is named for Frigg, Odin\'s wife and queen of Asgard — or possibly Freya, goddess of love; scholars still argue, and honestly either way it\'s a love-and-beauty goddess standing in for Venus. In Chinese and Japanese Venus is 金星, "gold star" or "metal star," for its bright shine.',
+  Saturn: 'Saturday is the only English weekday that kept its Roman planet god — no Norse swap, Saturn stayed Saturn. But Spanish sábado, French samedi, and Italian sabato all mean "Sabbath," another Church renaming. In Chinese and Japanese Saturn is 土星, "earth star," because its yellowish light looked like soil. The seven-day week itself, with Saturn\'s day as the day of rest, traces back through Rome to Babylonian astrologers.',
+  Earth: 'Earth has no weekday — the ancients only named days for the seven lights they could see wandering the sky, and they were standing on this one. In Chinese it\'s 地球, "earth ball," named for its shape once people knew it was round. Japanese uses the same characters. It\'s the only planet whose name in most languages just means "the ground" or "the world" — nobody thought to name home after a god.',
+  Uranus: 'No weekday — it wasn\'t discovered until 1781, thousands of years after the week was set. But Chinese and Japanese translators understood the assignment: 天王星 means "sky king star," a direct translation of Ouranos, king of the sky. The chemical element uranium, discovered in 1789, was named after the planet — which is why uranium and Uranus share a root.',
+  Neptune: 'No weekday either — found in 1846. Chinese and Japanese call it 海王星, "sea king star," matching Poseidon\'s role exactly. The element neptunium was named after it in 1940, continuing the pattern: uranium for Uranus, neptunium for Neptune, and then plutonium for Pluto — which was still a planet when they named it.'
+};
+
 const morePanel = document.getElementById('morePanel');
 document.getElementById('infoMore').onclick = () => {
   if (!focusName || !MORE_INFO[focusName]) return;
@@ -632,7 +647,8 @@ document.getElementById('infoMore').onclick = () => {
   document.getElementById('moreTitle').textContent = bodies[focusName].data.name;
   document.getElementById('moreSub').textContent = m.sub;
   document.getElementById('moreBody').innerHTML =
-    m.sections.map(([h, p]) => `<h3>${h}</h3><p>${p}</p>`).join('');
+    m.sections.map(([h, p]) => `<h3>${h}</h3><p>${p}</p>`).join('') +
+    (NAME_NOTES[focusName] ? `<h3>Names &amp; the week</h3><p>${NAME_NOTES[focusName]}</p>` : '');
   morePanel.scrollTop = 0;
   morePanel.classList.add('open');
 };
