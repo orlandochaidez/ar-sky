@@ -105,12 +105,18 @@
     padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
     background: linear-gradient(rgba(4,6,13,.55), rgba(4,6,13,0));
   }
-  #diveBack {
+  #diveBack, #diveShuffle {
     color: #fff; font-size: 17px; font-weight: 700; font-family: inherit;
     background: rgba(10,12,20,.65); border: 1px solid rgba(255,255,255,.35);
     padding: 12px 20px; border-radius: 999px; cursor: pointer; min-height: 48px;
+    white-space: nowrap; flex: none;
   }
-  #diveTitle { font-size: 17px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  #diveShuffle { font-size: 15px; padding: 12px 16px; }
+  #diveShuffle:active { background: rgba(80,150,255,.55); }
+  #diveTitle {
+    flex: 1; text-align: center; padding: 0 8px;
+    font-size: 17px; font-weight: 700; text-shadow: 0 1px 8px rgba(0,0,0,.8);
+  }
   #diveMsg {
     position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px; text-align: center;
@@ -171,9 +177,9 @@
   <div id="diveTop">
     <button id="diveBack">← Earth</button>
     <div id="diveTitle">☁️ Cloud Dive</div>
-    <div style="width:96px"></div>
+    <button id="diveShuffle">🔀 New cloud</button>
   </div>
-  <div id="diveHint">Drag to look around · pinch to zoom</div>
+  <div id="diveHint">Drag to spin the cloud · pinch to zoom</div>
   <div id="diveCredit">Clouds: Cloud Lab by Lovis Odin (MIT)</div>
 </div>
 
@@ -914,6 +920,18 @@ wireToggle('spinBtn', on => { controls.autoRotate = on; });
 // tap; lighting rig + sun elevation follow the real local time of day.
 let diveActive = false;
 let diveCleanup = null;
+let diveShuffle = null; // set while a dive is running
+// All 8 Cloud Lab families, each with authored framing in the engine.
+const DIVE_CLOUDS = ['cumulus', 'cumulonimbus', 'cirrus', 'lenticular',
+  'mammatus', 'stratocumulus', 'supercell', 'sea'];
+let lastDiveCloud = null; // avoid the same cloud back-to-back
+function pickDiveCloud() {
+  let cloud;
+  do { cloud = DIVE_CLOUDS[Math.floor(Math.random() * DIVE_CLOUDS.length)]; }
+  while (cloud === lastDiveCloud);
+  lastDiveCloud = cloud;
+  return cloud;
+}
 
 // Approximate solar elevation (degrees) for the viewer's timezone meridian
 // at a mid-latitude, from the same subsolar-point math as the terminator.
@@ -969,6 +987,7 @@ async function startDive() {
     overlay.classList.remove('open');
     diveActive = false;
     diveCleanup = null;
+    diveShuffle = null;
   };
 
   try {
@@ -984,18 +1003,43 @@ async function startDive() {
     renderer = await engine.createCloudRenderer(canvas);
     if (stopped) { renderer.dispose(); return; }
 
-    const now = new Date();
-    const { rig, elevation, label } = diveLighting(now);
-    document.getElementById('diveTitle').textContent = '☁️ ' + label;
-    const daySeed = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-    const sky = engine.scene({ cloud: 'cumulus', lighting: rig, elevation, seed: 1000 + daySeed });
-    const focus = engine.clouds.cumulus.focus;
-    const home = engine.frame('cumulus', canvas.width / canvas.height);
-    const homeDist = Math.hypot(
-      home.position[0] - focus[0], home.position[1] - focus[1], home.position[2] - focus[2]);
+    // A fresh cloud family + seed every dive; light stays matched to the
+    // real local time of day. Shuffle reuses this same renderer — the
+    // engine re-bakes the volume in place when cloud/seed changes.
+    let sky, focus, home, homeDist;
+    let yaw = 0, pitch = 0, dist = 1, distGoal = 1;
+    const applyCloud = (pushIn) => {
+      const cloud = pickDiveCloud();
+      const { rig, elevation, label } = diveLighting(new Date());
+      document.getElementById('diveTitle').textContent =
+        '☁️ ' + engine.clouds[cloud].name + ' · ' + label;
+      sky = engine.scene({ cloud, lighting: rig, elevation,
+        seed: Math.floor(Math.random() * 1000000) });
+      focus = engine.clouds[cloud].focus;
+      home = engine.frame(cloud, canvas.width / canvas.height);
+      homeDist = Math.hypot(
+        home.position[0] - focus[0], home.position[1] - focus[1], home.position[2] - focus[2]);
+      pitch = home.pitch;
+      distGoal = homeDist;
+      if (pushIn) dist = homeDist * 1.7;
+    };
+    applyCloud(true);
 
-    // Camera: slow auto orbit + push-in on entry; drag to look, pinch/wheel to zoom.
-    let yaw = 0, pitch = home.pitch, dist = homeDist * 1.7, distGoal = homeDist;
+    // 🔀 New cloud: brief loading note while the volume re-bakes.
+    let shuffling = false;
+    diveShuffle = () => {
+      if (stopped || shuffling) return;
+      shuffling = true;
+      msgText.textContent = '☁️ Making a new cloud…';
+      msg.style.display = 'flex';
+      setTimeout(() => {
+        if (!stopped) { applyCloud(true); lastTouch = performance.now(); }
+        msg.style.display = 'none';
+        shuffling = false;
+      }, 60);
+    };
+
+    // Camera: slow auto orbit + push-in on entry; drag to spin, pinch/wheel to zoom.
     let dragging = false, lastX = 0, lastY = 0, pinchDist = 0, lastTouch = 0;
     const pointers = new Map();
     canvas.addEventListener('pointerdown', e => {
@@ -1013,8 +1057,10 @@ async function startDive() {
         if (pinchDist > 0) distGoal = Math.max(homeDist * 0.35, Math.min(homeDist * 1.8, distGoal * pinchDist / d));
         pinchDist = d;
       } else if (dragging) {
-        yaw -= (e.clientX - lastX) * 0.005;
-        pitch = Math.max(-0.9, Math.min(0.9, pitch + (e.clientY - lastY) * 0.004));
+        // Grab-and-pull: swipe right and the cloud spins right with your
+        // finger (Orlando's pick — inverted from the first version).
+        yaw += (e.clientX - lastX) * 0.005;
+        pitch = Math.max(-0.9, Math.min(0.9, pitch - (e.clientY - lastY) * 0.004));
         lastX = e.clientX; lastY = e.clientY;
       }
     });
@@ -1062,6 +1108,7 @@ async function startDive() {
 
 document.getElementById('diveBtn').onclick = startDive;
 document.getElementById('diveBack').onclick = () => { if (diveCleanup) diveCleanup(); };
+document.getElementById('diveShuffle').onclick = () => { if (diveShuffle) diveShuffle(); };
 
 const clockEl = document.getElementById('clock');
 function tickClock() {
