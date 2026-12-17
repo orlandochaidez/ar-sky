@@ -199,6 +199,24 @@
     z-index: 2; font-size: 10px; color: rgba(255,255,255,.55);
     text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none;
   }
+
+  @media (max-width: 480px) {
+    #diveTop { padding: calc(8px + env(safe-area-inset-top)) 8px 8px; gap: 6px; }
+    #diveBack, #diveShuffle { font-size: 14px; padding: 8px 12px; min-height: 40px; }
+    #diveCloudBtn { font-size: 14px; padding: 8px 12px; min-height: 40px; }
+    #diveTitle { padding: 0 2px; gap: 4px; font-size: 15px; }
+    #diveLight { font-size: 13px; }
+    #title { font-size: 17px; }
+    .backbtn { font-size: 14px; padding: 6px 10px; }
+    #status { font-size: 12px; top: 50px; padding: 5px 10px; }
+    .tbtn { font-size: 13px; padding: 8px 12px; }
+    #padCard .pc-count { font-size: 22px; }
+    #padCard .pc-title { font-size: 15px; }
+    #credit { display: none; }
+  }
+  @media (max-width: 340px) {
+    #diveTop { flex-wrap: wrap; justify-content: center; }
+  }
 </style>
 </head>
 <body>
@@ -1302,7 +1320,7 @@ async function startDive() {
       sunLabel = sunTarget.label;
       dispElevation = sunTarget.elevation;
       dispBearing = origLighting[sunRig].bearing;
-      diveLightEl.textContent = '· ' + sunLabel;
+      diveLightEl.textContent = sunLabel;
       lastSunCheck = lastSunCommit = performance.now();
     };
     const updateLiveSun = (nowMs) => {
@@ -1318,7 +1336,7 @@ async function startDive() {
         sunTarget = diveLighting(new Date());
         if (sunTarget.label !== sunLabel) {
           sunLabel = sunTarget.label;
-          diveLightEl.textContent = '· ' + sunLabel;
+          diveLightEl.textContent = sunLabel;
         }
         if (sunTarget.rig !== sunRig && !sunTransition) {
           sunTransition = { to: sunTarget.rig, t0: nowMs, dur: 90000,
