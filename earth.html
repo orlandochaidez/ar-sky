@@ -54,6 +54,10 @@
     text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
   }
   .storm-label { color: #ffd479; }
+  .city-label {
+    color: #7dffb0; font-size: 12px; font-weight: 700; white-space: nowrap;
+    text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
+  }
   .launch-label {
     color: #ffb84d; font-size: 12px; font-weight: 700; white-space: nowrap;
     text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
@@ -92,35 +96,35 @@
   }
   #menuPanel .tbtn .state { font-size: 13px; font-weight: 700; color: #9db8d8; }
   #menuPanel .tbtn.on .state { color: #bcd7ff; }
-  #padCard, #satCard {
+  #padCard, #satCard, #cityCard {
     position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
     background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.45);
     border-radius: 14px; padding: 14px 16px; display: none;
     max-width: 440px; margin: 0 auto;
   }
-  #padCard.open, #satCard.open { display: block; }
-  #padCard .pc-title, #satCard .pc-title { font-size: 17px; font-weight: 700; padding-right: 34px; }
-  #padCard .pc-sub, #satCard .pc-sub { color: #9db8d8; font-size: 13px; margin-top: 2px; }
-  #padCard .pc-count, #satCard .pc-count { font-size: 26px; font-weight: 800; color: #ffb84d; margin: 8px 0 2px; }
-  #padCard .pc-when, #satCard .pc-when { font-size: 13px; color: #cfe2f7; }
-  #padCard .pc-desc, #satCard .pc-desc { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.85); margin-top: 8px; }
-  #padCard .pc-btns, #satCard .pc-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-  #padCard .pc-btns .tbtn, #satCard .pc-btns .tbtn { font-size: 14px; padding: 10px 14px; }
-  #padClose, #satClose {
+  #padCard.open, #satCard.open, #cityCard.open { display: block; }
+  #padCard .pc-title, #satCard .pc-title, #cityCard .pc-title { font-size: 17px; font-weight: 700; padding-right: 34px; }
+  #padCard .pc-sub, #satCard .pc-sub, #cityCard .pc-sub { color: #9db8d8; font-size: 13px; margin-top: 2px; }
+  #padCard .pc-count, #satCard .pc-count, #cityCard .pc-count { font-size: 26px; font-weight: 800; color: #ffb84d; margin: 8px 0 2px; }
+  #padCard .pc-when, #satCard .pc-when, #cityCard .pc-when { font-size: 13px; color: #cfe2f7; }
+  #padCard .pc-desc, #satCard .pc-desc, #cityCard .pc-desc { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.85); margin-top: 8px; }
+  #padCard .pc-btns, #satCard .pc-btns, #cityCard .pc-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  #padCard .pc-btns .tbtn, #satCard .pc-btns .tbtn, #cityCard .pc-btns .tbtn { font-size: 14px; padding: 10px 14px; }
+  #padClose, #satClose, #cityClose {
     position: absolute; top: 10px; right: 10px; width: 34px; height: 34px;
     border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
     background: rgba(255,255,255,.1); color: #fff; font-size: 16px; cursor: pointer;
   }
 
-  #satPanel {
+  #satPanel, #cityPanel {
     position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
     background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
     border-radius: 14px; padding: 14px 16px; display: none;
     max-width: 440px; margin: 0 auto;
   }
-  #satPanel.open { display: block; }
-  #satPanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
-  #satPanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 10px; }
+  #satPanel.open, #cityPanel.open { display: block; }
+  #satPanel .dp-title, #cityPanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
+  #satPanel .dp-sub, #cityPanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 10px; }
   #satSearch {
     width: 100%; box-sizing: border-box; margin-bottom: 10px;
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25);
@@ -262,6 +266,7 @@
 </div>
 
 <div id="menuPanel">
+  <button class="tbtn" id="cityListBtn"><span>📍 Small maps</span><span class="state">Open</span></button>
   <button class="tbtn" id="satListBtn"><span>📋 Satellite list</span><span class="state">Open</span></button>
   <button class="tbtn on" id="satBtn"><span>🛰 Satellites</span><span class="state">On</span></button>
   <button class="tbtn on" id="stormBtn"><span>🌀 Hurricanes</span><span class="state">On</span></button>
@@ -301,6 +306,20 @@
   <div class="pc-count" id="satLive"></div>
   <div class="pc-when" id="satWhen"></div>
   <div class="pc-desc" id="satDesc"></div>
+</div>
+
+<div id="cityPanel">
+  <div class="dp-title">Small maps 📍</div>
+  <div class="dp-sub">Orlando's mini city maps — tap to fly there</div>
+  <div id="cityList"></div>
+</div>
+
+<div id="cityCard">
+  <button id="cityClose" aria-label="Close">✕</button>
+  <div class="pc-title" id="cityTitle"></div>
+  <div class="pc-sub" id="citySub"></div>
+  <div class="pc-desc" id="cityDesc"></div>
+  <div class="pc-btns" id="cityBtns"></div>
 </div>
 
 <div id="toast"></div>
@@ -1149,7 +1168,14 @@ renderer.domElement.addEventListener('pointerup', e => {
   const moved = Math.hypot(e.clientX - padTapDown.x, e.clientY - padTapDown.y);
   const held = Date.now() - padTapDown.t;
   padTapDown = null;
-  if (moved > 8 || held > 500 || !padHits.length) return;
+  if (moved > 8 || held > 500) return;
+  const city = pickCityAt(e.clientX, e.clientY);
+  if (city) { showCityCard(city); return; }
+  if (!padHits.length) {
+    const s = pickSatAt(e.clientX, e.clientY);
+    if (s) selectSat(s);
+    return;
+  }
   const ndc = new THREE.Vector2(
     (e.clientX / innerWidth) * 2 - 1,
     -(e.clientY / innerHeight) * 2 + 1
@@ -1182,12 +1208,14 @@ document.getElementById('menuBtn').onclick = (e) => {
     document.getElementById('launchBtn').classList.remove('on');
     closePadCard();
     satPanel.classList.remove('open');
+    cityPanel.classList.remove('open');
+    closeCityCard();
   }
 };
 let outsideTapDown = null;
 document.addEventListener('pointerdown', e => {
   outsideTapDown = { x: e.clientX, y: e.clientY, t: Date.now(),
-    outside: !e.target.closest('#controls, #menuPanel, #launchPanel, #padCard, #satPanel, #satCard, #topbar, #cloudDive') };
+    outside: !e.target.closest('#controls, #menuPanel, #launchPanel, #padCard, #satPanel, #satCard, #cityPanel, #cityCard, #topbar, #cloudDive') };
 });
 document.addEventListener('pointerup', e => {
   if (!outsideTapDown || !outsideTapDown.outside) return;
@@ -1197,11 +1225,14 @@ document.addEventListener('pointerup', e => {
   if (moved > 8 || held > 500) return;
   if (Date.now() - lastPadOpen < 300) return; // this tap just opened the card
   if (Date.now() - lastSatOpen < 300) return; // this tap just picked a satellite
+  if (Date.now() - lastCityOpen < 300) return; // this tap just opened a city card
   menuPanel.classList.remove('open');
   document.getElementById('menuBtn').classList.remove('on');
   document.getElementById('launchPanel').classList.remove('open');
   document.getElementById('launchBtn').classList.remove('on');
   closePadCard();
+  cityPanel.classList.remove('open');
+  closeCityCard();
   if (satPanel.classList.contains('open')) satPanel.classList.remove('open');
   else if (satCard.classList.contains('open')) closeSatCard(false);
   else if (selectedSat) clearSatHighlight();
@@ -1381,6 +1412,114 @@ function pickSatAt(clientX, clientY) {
   return best;
 }
 
+
+// ---------- small-map city pins ----------
+const CITIES = [
+  { name: 'Bakersfield', map: 'Small Bako', lat: 35.3733, lon: -119.0187,
+    url: 'https://orlandochaidez.com/small-bako/', labelDy: -0.8,
+    blurb: 'Downtown Bakersfield as a tiny hand-built 3D map.' },
+  { name: 'Porterville', map: 'Small Porterville', lat: 36.0652, lon: -119.0168,
+    url: 'https://orlandochaidez.com/small-porterville/', labelDy: 0.8,
+    blurb: 'Downtown Porterville, mini-map style.' },
+  { name: 'Youngstown', map: 'Small Youngstown', lat: 41.0998, lon: -80.6495,
+    url: 'https://orlandochaidez.com/small-youngstown/', labelDy: 0.8,
+    blurb: 'Youngstown, Ohio — the homie\'s hometown, mini-mapped.' },
+];
+const cityGroup = new THREE.Group();
+scene.add(cityGroup);
+const cityMarkers = [];
+for (const c of CITIES) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: dotTexture(), color: 0x4ade80, transparent: true, depthWrite: false
+  }));
+  sprite.scale.setScalar(0.6);
+  sprite.position.copy(latLonDir(c.lat, c.lon).multiplyScalar(R * 1.02));
+  const div = document.createElement('div');
+  div.className = 'city-label';
+  div.textContent = '📍 ' + c.name;
+  const label = new CSS2DObject(div);
+  label.position.set(0, c.labelDy, 0);
+  sprite.add(label);
+  sprite.userData.city = c;
+  sprite.userData.label = label;
+  cityGroup.add(sprite);
+  cityMarkers.push(sprite);
+}
+const cityPanel = document.getElementById('cityPanel');
+const cityCard = document.getElementById('cityCard');
+let lastCityOpen = 0;
+function closeCityCard() { cityCard.classList.remove('open'); }
+document.getElementById('cityClose').onclick = closeCityCard;
+
+function flyToCity(c) {
+  camGoal = latLonDir(c.lat, c.lon).multiplyScalar(R * 1.9);
+  controls.autoRotate = false;
+  const spinBtn = document.getElementById('spinBtn');
+  spinBtn.classList.remove('on');
+  const spinState = spinBtn.querySelector('.state');
+  if (spinState) spinState.textContent = 'Off';
+}
+function showCityCard(c) {
+  lastCityOpen = Date.now();
+  document.getElementById('cityTitle').textContent = '📍 ' + c.name;
+  document.getElementById('citySub').textContent = c.map + ' · mini map';
+  document.getElementById('cityDesc').textContent = c.blurb;
+  const btns = document.getElementById('cityBtns');
+  btns.innerHTML = '';
+  const open = document.createElement('a');
+  open.className = 'tbtn on'; open.href = c.url; open.target = '_blank'; open.rel = 'noopener';
+  open.textContent = `🗺 Open ${c.map} ↗`;
+  btns.appendChild(open);
+  const fly = document.createElement('button');
+  fly.className = 'tbtn';
+  fly.textContent = '✈️ Fly there';
+  fly.onclick = () => flyToCity(c);
+  btns.appendChild(fly);
+  cityPanel.classList.remove('open');
+  closePadCard();
+  closeSatCard(false);
+  cityCard.classList.add('open');
+}
+function buildCityList() {
+  const list = document.getElementById('cityList');
+  list.innerHTML = '';
+  list.style.display = 'flex';
+  list.style.flexDirection = 'column';
+  list.style.gap = '6px';
+  for (const c of CITIES) {
+    const row = document.createElement('button');
+    row.className = 'sat-row';
+    row.innerHTML = `<span><span class="lmain">📍 ${c.name}</span><span class="lsub" style="display:block">${c.map} mini map</span></span>`;
+    row.onclick = () => { flyToCity(c); showCityCard(c); };
+    list.appendChild(row);
+  }
+}
+document.getElementById('cityListBtn').onclick = () => {
+  menuPanel.classList.remove('open');
+  document.getElementById('menuBtn').classList.remove('on');
+  document.getElementById('launchPanel').classList.remove('open');
+  document.getElementById('launchBtn').classList.remove('on');
+  closePadCard();
+  closeSatCard(false);
+  satPanel.classList.remove('open');
+  buildCityList();
+  cityPanel.classList.add('open');
+};
+function pickCityAt(clientX, clientY) {
+  const camDir = camera.position.clone().normalize();
+  let best = null, bestPx = 30;
+  for (const m of cityMarkers) {
+    if (m.position.clone().normalize().dot(camDir) < 0.15) continue;
+    const v = m.position.clone().project(camera);
+    if (v.z > 1) continue;
+    const px = (v.x * 0.5 + 0.5) * innerWidth;
+    const py = (-v.y * 0.5 + 0.5) * innerHeight;
+    const d = Math.hypot(px - clientX, py - clientY);
+    if (d < bestPx) { bestPx = d; best = m.userData.city; }
+  }
+  return best;
+}
+
 document.getElementById('launchBtn').onclick = (e) => {
   const panel = document.getElementById('launchPanel');
   panel.classList.toggle('open');
@@ -1391,6 +1530,8 @@ document.getElementById('launchBtn').onclick = (e) => {
     closePadCard();
     satPanel.classList.remove('open');
     closeSatCard(false);
+    cityPanel.classList.remove('open');
+    closeCityCard();
   }
 };
 
@@ -1802,6 +1943,8 @@ function animate() {
   cloudUniforms.sunDir.value.copy(sd).applyAxisAngle(new THREE.Vector3(0, 1, 0), -clouds.rotation.y);
 
   updateSatellites(now);
+  const cityLabelsOn = camera.position.length() < 55;
+  for (const m of cityMarkers) m.userData.label.visible = cityLabelsOn;
   updatePlanes(dt);
   updateRocket(dt);
   for (const s of stormSprites) s.material.rotation -= dt * 0.9;
