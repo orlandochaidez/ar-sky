@@ -92,25 +92,49 @@
   }
   #menuPanel .tbtn .state { font-size: 13px; font-weight: 700; color: #9db8d8; }
   #menuPanel .tbtn.on .state { color: #bcd7ff; }
-  #padCard {
+  #padCard, #satCard {
     position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
     background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.45);
     border-radius: 14px; padding: 14px 16px; display: none;
     max-width: 440px; margin: 0 auto;
   }
-  #padCard.open { display: block; }
-  #padCard .pc-title { font-size: 17px; font-weight: 700; padding-right: 34px; }
-  #padCard .pc-sub { color: #9db8d8; font-size: 13px; margin-top: 2px; }
-  #padCard .pc-count { font-size: 26px; font-weight: 800; color: #ffb84d; margin: 8px 0 2px; }
-  #padCard .pc-when { font-size: 13px; color: #cfe2f7; }
-  #padCard .pc-desc { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.85); margin-top: 8px; }
-  #padCard .pc-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
-  #padCard .pc-btns .tbtn { font-size: 14px; padding: 10px 14px; }
-  #padClose {
+  #padCard.open, #satCard.open { display: block; }
+  #padCard .pc-title, #satCard .pc-title { font-size: 17px; font-weight: 700; padding-right: 34px; }
+  #padCard .pc-sub, #satCard .pc-sub { color: #9db8d8; font-size: 13px; margin-top: 2px; }
+  #padCard .pc-count, #satCard .pc-count { font-size: 26px; font-weight: 800; color: #ffb84d; margin: 8px 0 2px; }
+  #padCard .pc-when, #satCard .pc-when { font-size: 13px; color: #cfe2f7; }
+  #padCard .pc-desc, #satCard .pc-desc { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.85); margin-top: 8px; }
+  #padCard .pc-btns, #satCard .pc-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  #padCard .pc-btns .tbtn, #satCard .pc-btns .tbtn { font-size: 14px; padding: 10px 14px; }
+  #padClose, #satClose {
     position: absolute; top: 10px; right: 10px; width: 34px; height: 34px;
     border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
     background: rgba(255,255,255,.1); color: #fff; font-size: 16px; cursor: pointer;
   }
+
+  #satPanel {
+    position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
+    background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 14px; padding: 14px 16px; display: none;
+    max-width: 440px; margin: 0 auto;
+  }
+  #satPanel.open { display: block; }
+  #satPanel .dp-title { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
+  #satPanel .dp-sub { color: #9db8d8; font-size: 13px; margin-bottom: 10px; }
+  #satSearch {
+    width: 100%; box-sizing: border-box; margin-bottom: 10px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 10px; padding: 10px 12px; color: #fff; font-size: 15px; font-family: inherit;
+  }
+  #satList { display: flex; flex-direction: column; gap: 6px; max-height: 48vh; overflow-y: auto; }
+  .sat-cat { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9db8d8; margin: 8px 2px 0; }
+  .sat-row {
+    display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 10px; padding: 9px 12px; color: #fff; cursor: pointer; font-family: inherit;
+  }
+  .sat-row .lmain { font-size: 14px; font-weight: 600; }
+  .sat-row .lsub { font-size: 11px; color: #9db8d8; margin-top: 1px; }
   #toast {
     position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%) translateY(8px);
     z-index: 13; background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.55);
@@ -238,6 +262,7 @@
 </div>
 
 <div id="menuPanel">
+  <button class="tbtn" id="satListBtn"><span>📋 Satellite list</span><span class="state">Open</span></button>
   <button class="tbtn on" id="satBtn"><span>🛰 Satellites</span><span class="state">On</span></button>
   <button class="tbtn on" id="stormBtn"><span>🌀 Hurricanes</span><span class="state">On</span></button>
   <button class="tbtn on" id="planeBtn"><span>✈️ Planes</span><span class="state">On</span></button>
@@ -260,6 +285,22 @@
   <div class="dp-title">Upcoming launches 🚀</div>
   <div class="dp-sub">Tap one to fly to the pad — or tap a 🚀 pad on the globe</div>
   <div id="launchList"></div>
+</div>
+
+<div id="satPanel">
+  <div class="dp-title">Satellites 🛰</div>
+  <div class="dp-sub">Tap one to highlight it — or tap a satellite right on the globe</div>
+  <input id="satSearch" type="search" placeholder="Search name or owner… (ISS, GPS, China)">
+  <div id="satList"></div>
+</div>
+
+<div id="satCard">
+  <button id="satClose" aria-label="Close">✕</button>
+  <div class="pc-title" id="satTitle"></div>
+  <div class="pc-sub" id="satSub"></div>
+  <div class="pc-count" id="satLive"></div>
+  <div class="pc-when" id="satWhen"></div>
+  <div class="pc-desc" id="satDesc"></div>
 </div>
 
 <div id="toast"></div>
@@ -509,33 +550,37 @@ function dotTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function parseTLEs(text, into) {
+const SAT_GROUPS = [
+  ['stations', 'Space stations'], ['weather', 'Weather'],
+  ['gnss', 'Navigation (GPS etc.)'], ['science', 'Science'],
+  ['visual', 'Brightest / notable']
+];
+function parseTLEs(text, into, cat) {
   const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
   for (let i = 0; i + 2 < lines.length; i += 3) {
     const name = lines[i], l1 = lines[i + 1], l2 = lines[i + 2];
     if (!l1.startsWith('1 ') || !l2.startsWith('2 ')) continue;
     const id = l1.slice(2, 7).trim();
-    if (!into.has(id)) into.set(id, { name, rec: satellite.twoline2satrec(l1, l2) });
+    if (!into.has(id)) into.set(id, { id, name, cat, rec: satellite.twoline2satrec(l1, l2) });
   }
 }
 
 async function loadSatellites() {
-  const CACHE_KEY = 'earth-tle-cache-v1';
+  const CACHE_KEY = 'earth-tle-cache-v2';
   let texts = null;
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     if (cached && Date.now() - cached.at < 6 * 3600 * 1000) texts = cached.texts;
   } catch (e) { /* ignore */ }
   if (!texts) {
-    const groups = ['stations', 'visual', 'weather', 'science', 'gnss'];
-    texts = await Promise.all(groups.map(g =>
+    texts = await Promise.all(SAT_GROUPS.map(([g]) =>
       fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`)
         .then(r => r.ok ? r.text() : '').catch(() => '')
     ));
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), texts })); } catch (e) { /* ignore */ }
   }
   const byId = new Map();
-  for (const t of texts) parseTLEs(t, byId);
+  texts.forEach((t, i) => parseTLEs(t, byId, SAT_GROUPS[i][1]));
   satrecs = [...byId.values()];
 
   const geo = new THREE.BufferGeometry();
@@ -587,6 +632,14 @@ function updateSatellites(now) {
   if (issMarker) {
     const p = satScenePos(issMarker.userData.rec, now, gmst);
     if (p) issMarker.position.copy(p);
+  }
+  if (selectedSat && satHighlight) {
+    const p = satScenePos(selectedSat.rec, now, gmst);
+    if (p) {
+      satHighlight.position.copy(p);
+      const pulse = 1.15 + 0.25 * Math.sin(performance.now() / 280);
+      satHighlight.scale.setScalar(pulse);
+    }
   }
 }
 
@@ -1105,7 +1158,11 @@ renderer.domElement.addEventListener('pointerup', e => {
   const camDir = camera.position.clone().normalize();
   const hits = padRaycaster.intersectObjects(padHits, false)
     .filter(h => h.object.position.clone().normalize().dot(camDir) > 0.2);
-  if (!hits.length) return;
+  if (!hits.length) {
+    const s = pickSatAt(e.clientX, e.clientY);
+    if (s) selectSat(s);
+    return;
+  }
   // overlapping pads (same site, several launches): soonest launch wins
   let best = hits[0];
   for (const h of hits) {
@@ -1124,12 +1181,13 @@ document.getElementById('menuBtn').onclick = (e) => {
     document.getElementById('launchPanel').classList.remove('open');
     document.getElementById('launchBtn').classList.remove('on');
     closePadCard();
+    satPanel.classList.remove('open');
   }
 };
 let outsideTapDown = null;
 document.addEventListener('pointerdown', e => {
   outsideTapDown = { x: e.clientX, y: e.clientY, t: Date.now(),
-    outside: !e.target.closest('#controls, #menuPanel, #launchPanel, #padCard, #topbar, #cloudDive') };
+    outside: !e.target.closest('#controls, #menuPanel, #launchPanel, #padCard, #satPanel, #satCard, #topbar, #cloudDive') };
 });
 document.addEventListener('pointerup', e => {
   if (!outsideTapDown || !outsideTapDown.outside) return;
@@ -1138,12 +1196,190 @@ document.addEventListener('pointerup', e => {
   outsideTapDown = null;
   if (moved > 8 || held > 500) return;
   if (Date.now() - lastPadOpen < 300) return; // this tap just opened the card
+  if (Date.now() - lastSatOpen < 300) return; // this tap just picked a satellite
   menuPanel.classList.remove('open');
   document.getElementById('menuBtn').classList.remove('on');
   document.getElementById('launchPanel').classList.remove('open');
   document.getElementById('launchBtn').classList.remove('on');
   closePadCard();
+  if (satPanel.classList.contains('open')) satPanel.classList.remove('open');
+  else if (satCard.classList.contains('open')) closeSatCard(false);
+  else if (selectedSat) clearSatHighlight();
 });
+
+
+// ---------- satellite list + highlight + tappable sats ----------
+let satInfo = {};            // norad -> [name, cat, owner, launched, site, period, apogee, perigee, incl]
+let selectedSat = null;
+let satHighlight = null;
+let lastSatOpen = 0;
+const satPanel = document.getElementById('satPanel');
+const satCard = document.getElementById('satCard');
+
+fetch('sats.json').then(r => r.ok ? r.json() : {}).then(d => { satInfo = d; }).catch(() => {});
+
+function ringTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.strokeStyle = 'rgba(255,184,77,1)'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(64, 64, 44, 0, Math.PI * 2); ctx.stroke();
+  return new THREE.CanvasTexture(c);
+}
+
+function fmtPeriod(min) {
+  if (!min) return '';
+  if (min < 180) return `circles Earth every ${Math.round(min)} min`;
+  if (min < 60 * 30) return `circles Earth every ${(min / 60).toFixed(1)} hours`;
+  return `circles Earth every ${(min / 1440).toFixed(1)} days`;
+}
+const fmtKmMi = km => `${Math.round(km).toLocaleString('en-US')} km (${Math.round(km * 0.621371).toLocaleString('en-US')} mi)`;
+
+function clearSatHighlight() {
+  selectedSat = null;
+  if (satHighlight) { satGroup.remove(satHighlight); satHighlight = null; }
+}
+function closeSatCard(clearHighlight) {
+  satCard.classList.remove('open');
+  if (clearHighlight) clearSatHighlight();
+}
+document.getElementById('satClose').onclick = () => closeSatCard(true);
+
+function updateSatLive() {
+  if (!selectedSat || !satCard.classList.contains('open')) return;
+  const pv = satellite.propagate(selectedSat.rec, new Date());
+  const el = document.getElementById('satLive');
+  if (!pv.position) { el.textContent = ''; return; }
+  const altKm = Math.hypot(pv.position.x, pv.position.y, pv.position.z) - 6371;
+  const vKms = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z);
+  el.textContent = `${fmtKmMi(altKm)} up · ${Math.round(vKms * 2236.94).toLocaleString('en-US')} mph`;
+}
+
+function selectSat(s) {
+  lastSatOpen = Date.now();
+  selectedSat = s;
+  const info = satInfo[s.id] || [];
+  const [, , owner, launched, site, period, apogee, perigee, incl] = info;
+  if (!satHighlight) {
+    satHighlight = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: ringTexture(), transparent: true, depthWrite: false
+    }));
+    const div = document.createElement('div');
+    div.className = 'sat-label';
+    div.id = 'satHighlightLabel';
+    const label = new CSS2DObject(div);
+    label.position.set(0, 0.75, 0);
+    satHighlight.add(label);
+    satGroup.add(satHighlight);
+  }
+  document.getElementById('satHighlightLabel').textContent = '🛰 ' + s.name;
+  const p = satScenePos(s.rec, new Date(), satellite.gstime(new Date()));
+  if (p) {
+    satHighlight.position.copy(p);
+    camGoal = p.clone().normalize().multiplyScalar(Math.max(R * 2.3, p.length() * 1.3 + 3));
+    controls.autoRotate = false;
+    const spinBtn = document.getElementById('spinBtn');
+    spinBtn.classList.remove('on');
+    const spinState = spinBtn.querySelector('.state');
+    if (spinState) spinState.textContent = 'Off';
+  }
+  document.getElementById('satTitle').textContent = '🛰 ' + s.name;
+  document.getElementById('satSub').textContent = [s.cat, owner].filter(Boolean).join(' · ');
+  const whenBits = [];
+  if (launched) {
+    const d = new Date(launched + 'T12:00:00');
+    whenBits.push('Launched ' + d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + (site ? ' from ' + site : ''));
+  }
+  document.getElementById('satWhen').textContent = whenBits.join(' · ');
+  const descBits = [];
+  if (perigee != null && apogee != null) {
+    descBits.push(Math.abs(apogee - perigee) < 60
+      ? `Orbit about ${fmtKmMi((apogee + perigee) / 2)} up`
+      : `Orbit swings ${fmtKmMi(perigee)} to ${fmtKmMi(apogee)} up`);
+  }
+  if (period) descBits.push(fmtPeriod(period));
+  if (incl != null) descBits.push(`tilted ${incl.toFixed(1)}°`);
+  document.getElementById('satDesc').textContent = descBits.join(' · ');
+  satPanel.classList.remove('open');
+  closePadCard();
+  satCard.classList.add('open');
+  updateSatLive();
+}
+
+let satListBuilt = false;
+function buildSatList(filter) {
+  const list = document.getElementById('satList');
+  list.innerHTML = '';
+  if (!satrecs.length) {
+    list.innerHTML = '<div class="dp-sub">Satellites still loading — try again in a sec.</div>';
+    return;
+  }
+  const q = (filter || '').trim().toLowerCase();
+  for (const [, cat] of SAT_GROUPS) {
+    const rows = satrecs.filter(s => s.cat === cat)
+      .filter(s => {
+        if (!q) return true;
+        const owner = (satInfo[s.id] || [])[2] || '';
+        return s.name.toLowerCase().includes(q) || owner.toLowerCase().includes(q);
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!rows.length) continue;
+    const head = document.createElement('div');
+    head.className = 'sat-cat';
+    head.textContent = `${cat} · ${rows.length}`;
+    list.appendChild(head);
+    for (const s of rows) {
+      const info = satInfo[s.id] || [];
+      const owner = info[2] || '', launched = info[3] || '', apogee = info[6], perigee = info[7];
+      const sub = [owner, launched ? launched.slice(0, 4) : '',
+        (apogee != null && perigee != null) ? `~${Math.round((apogee + perigee) / 2).toLocaleString('en-US')} km up` : ''
+      ].filter(Boolean).join(' · ');
+      const row = document.createElement('button');
+      row.className = 'sat-row';
+      row.innerHTML = `<span><span class="lmain">🛰 ${escHtml(s.name)}</span><span class="lsub" style="display:block">${escHtml(sub)}</span></span>`;
+      row.onclick = () => selectSat(s);
+      list.appendChild(row);
+    }
+  }
+  if (!list.children.length) {
+    list.innerHTML = '<div class="dp-sub">No satellites match that search.</div>';
+  }
+}
+document.getElementById('satSearch').addEventListener('input', e => buildSatList(e.target.value));
+
+document.getElementById('satListBtn').onclick = () => {
+  menuPanel.classList.remove('open');
+  document.getElementById('menuBtn').classList.remove('on');
+  document.getElementById('launchPanel').classList.remove('open');
+  document.getElementById('launchBtn').classList.remove('on');
+  closePadCard();
+  closeSatCard(false);
+  satPanel.classList.add('open');
+  buildSatList(document.getElementById('satSearch').value);
+  satListBuilt = true;
+};
+
+// tap a satellite right on the globe: nearest projected point within finger range
+function pickSatAt(clientX, clientY) {
+  if (!satPoints || !satGroup.visible) return null;
+  const attr = satPoints.geometry.getAttribute('position');
+  const camDir = camera.position.clone().normalize();
+  const v = new THREE.Vector3();
+  let best = null, bestPx = 30;
+  for (let i = 0; i < satrecs.length; i++) {
+    v.set(attr.getX(i), attr.getY(i), attr.getZ(i));
+    if (v.lengthSq() === 0) continue;
+    if (v.clone().normalize().dot(camDir) < 0.05) continue; // far side of Earth
+    v.project(camera);
+    if (v.z > 1) continue;
+    const px = (v.x * 0.5 + 0.5) * innerWidth;
+    const py = (-v.y * 0.5 + 0.5) * innerHeight;
+    const d = Math.hypot(px - clientX, py - clientY);
+    if (d < bestPx) { bestPx = d; best = satrecs[i]; }
+  }
+  return best;
+}
 
 document.getElementById('launchBtn').onclick = (e) => {
   const panel = document.getElementById('launchPanel');
@@ -1153,6 +1389,8 @@ document.getElementById('launchBtn').onclick = (e) => {
     menuPanel.classList.remove('open');
     document.getElementById('menuBtn').classList.remove('on');
     closePadCard();
+    satPanel.classList.remove('open');
+    closeSatCard(false);
   }
 };
 
@@ -1161,6 +1399,7 @@ setInterval(() => {
   document.querySelectorAll('.lcount').forEach(el => {
     el.textContent = fmtCountdown(parseInt(el.dataset.net, 10));
   });
+  updateSatLive();
   const pc = document.getElementById('padCount');
   if (pc && pc.dataset.net) pc.textContent = fmtCountdown(parseInt(pc.dataset.net, 10));
   const lbl = document.getElementById('nextLaunchLabel');
