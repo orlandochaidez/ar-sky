@@ -318,7 +318,8 @@ camera.position.set(0, 58, 100);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 6;
+controls.zoomSpeed = 2.4;
+controls.minDistance = 2;
 controls.maxDistance = 420;
 
 // ---- Procedural fallback texture (if a real map fails to load) ----

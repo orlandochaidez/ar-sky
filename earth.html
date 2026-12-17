@@ -327,6 +327,7 @@ camera.position.set(6, 9, 30);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
+controls.zoomSpeed = 2.2;
 controls.minDistance = R * 1.35;
 controls.maxDistance = 90;
 controls.autoRotate = true;
