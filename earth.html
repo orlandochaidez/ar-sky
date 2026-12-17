@@ -46,7 +46,7 @@
   }
   .tbtn.on { background: rgba(80,150,255,.45); border-color: rgba(160,200,255,.8); }
   #credit {
-    position: fixed; right: 10px; bottom: 118px; z-index: 9; text-align: right;
+    position: fixed; right: 10px; bottom: 78px; z-index: 9; text-align: right;
     font-size: 10px; line-height: 1.5; color: rgba(255,255,255,.45); pointer-events: none;
   }
   .sat-label, .storm-label {
@@ -59,7 +59,7 @@
     text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.9); pointer-events: none;
   }
   #launchPanel {
-    position: fixed; left: 12px; right: 12px; bottom: 118px; z-index: 12;
+    position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
     background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
     border-radius: 14px; padding: 14px 16px; display: none;
     max-width: 440px; margin: 0 auto;
@@ -76,8 +76,43 @@
   .launch-row .lcount { margin-left: auto; font-weight: 700; color: #ffb84d; font-size: 14px; white-space: nowrap; }
   .launch-row .lmain { font-size: 14px; font-weight: 600; }
   .launch-row .lsub { font-size: 11px; color: #9db8d8; margin-top: 1px; }
+
+  #menuBtn { font-weight: 700; }
+  #menuPanel {
+    position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
+    background: rgba(10,12,20,.94); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 14px; padding: 10px; display: none;
+    max-width: 340px; margin: 0 auto;
+  }
+  #menuPanel.open { display: flex; flex-direction: column; gap: 6px; }
+  #menuPanel .tbtn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; box-sizing: border-box; text-align: left;
+    padding: 12px 16px; font-size: 16px; border-radius: 10px;
+  }
+  #menuPanel .tbtn .state { font-size: 13px; font-weight: 700; color: #9db8d8; }
+  #menuPanel .tbtn.on .state { color: #bcd7ff; }
+  #padCard {
+    position: fixed; left: 12px; right: 12px; bottom: 78px; z-index: 12;
+    background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.45);
+    border-radius: 14px; padding: 14px 16px; display: none;
+    max-width: 440px; margin: 0 auto;
+  }
+  #padCard.open { display: block; }
+  #padCard .pc-title { font-size: 17px; font-weight: 700; padding-right: 34px; }
+  #padCard .pc-sub { color: #9db8d8; font-size: 13px; margin-top: 2px; }
+  #padCard .pc-count { font-size: 26px; font-weight: 800; color: #ffb84d; margin: 8px 0 2px; }
+  #padCard .pc-when { font-size: 13px; color: #cfe2f7; }
+  #padCard .pc-desc { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.85); margin-top: 8px; }
+  #padCard .pc-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  #padCard .pc-btns .tbtn { font-size: 14px; padding: 10px 14px; }
+  #padClose {
+    position: absolute; top: 10px; right: 10px; width: 34px; height: 34px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.1); color: #fff; font-size: 16px; cursor: pointer;
+  }
   #toast {
-    position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%) translateY(8px);
+    position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%) translateY(8px);
     z-index: 13; background: rgba(10,12,20,.94); border: 1px solid rgba(255,184,77,.55);
     color: #fff; border-radius: 12px; padding: 10px 16px; font-size: 14px;
     text-align: center; max-width: 92vw; opacity: 0; pointer-events: none;
@@ -178,20 +213,34 @@
 
 <div id="controls">
   <div id="toggles">
-    <button class="tbtn on" id="satBtn">🛰 Satellites</button>
-    <button class="tbtn on" id="stormBtn">🌀 Hurricanes</button>
     <button class="tbtn" id="launchBtn">🚀 Launches</button>
-    <button class="tbtn on" id="planeBtn">✈️ Planes</button>
-    <button class="tbtn on" id="cloudBtn">☁️ Clouds</button>
     <button class="tbtn" id="diveBtn">☁️ Cloud Dive</button>
-    <button class="tbtn on" id="spinBtn">⟳ Spin</button>
-    <a class="tbtn" href="solar.html">🪐 Solar System</a>
+    <button class="tbtn" id="menuBtn">☰ Menu</button>
   </div>
+</div>
+
+<div id="menuPanel">
+  <button class="tbtn on" id="satBtn"><span>🛰 Satellites</span><span class="state">On</span></button>
+  <button class="tbtn on" id="stormBtn"><span>🌀 Hurricanes</span><span class="state">On</span></button>
+  <button class="tbtn on" id="planeBtn"><span>✈️ Planes</span><span class="state">On</span></button>
+  <button class="tbtn on" id="cloudBtn"><span>☁️ Clouds</span><span class="state">On</span></button>
+  <button class="tbtn on" id="spinBtn"><span>⟳ Spin</span><span class="state">On</span></button>
+  <a class="tbtn" href="solar.html"><span>🪐 Solar System</span><span class="state">Open ↗</span></a>
+</div>
+
+<div id="padCard">
+  <button id="padClose" aria-label="Close">✕</button>
+  <div class="pc-title" id="padTitle"></div>
+  <div class="pc-sub" id="padSub"></div>
+  <div class="pc-count" id="padCount"></div>
+  <div class="pc-when" id="padWhen"></div>
+  <div class="pc-desc" id="padDesc"></div>
+  <div class="pc-btns" id="padBtns"></div>
 </div>
 
 <div id="launchPanel">
   <div class="dp-title">Upcoming launches 🚀</div>
-  <div class="dp-sub">Tap one to fly to the pad and watch liftoff</div>
+  <div class="dp-sub">Tap one to fly to the pad — or tap a 🚀 pad on the globe</div>
   <div id="launchList"></div>
 </div>
 
@@ -591,6 +640,7 @@ async function loadStorms() {
 const launchGroup = new THREE.Group();
 scene.add(launchGroup);
 let launches = [];
+const padHits = [];
 let camGoal = null;
 
 const toastEl = document.getElementById('toast');
@@ -638,18 +688,24 @@ async function loadLaunches() {
   launches = raw.results
     .filter(l => l.pad && l.pad.latitude != null && new Date(l.net).getTime() > cutoff)
     .map(l => ({
+      id: l.id,
       name: l.name,
       net: new Date(l.net).getTime(),
       provider: (l.launch_service_provider || {}).name || '',
       padName: l.pad.name,
+      locationName: (l.pad.location || {}).name || '',
       lat: parseFloat(l.pad.latitude),
       lon: parseFloat(l.pad.longitude),
-      status: (l.status || {}).abbrev || ''
+      status: (l.status || {}).abbrev || '',
+      statusName: (l.status || {}).name || '',
+      orbit: ((l.mission || {}).orbit || {}).name || '',
+      desc: (l.mission || {}).description || ''
     }))
     .sort((a, b) => a.net - b.net)
     .slice(0, 8);
 
-  // pad markers
+  // pad markers + fat-finger tap targets
+  padHits.length = 0;
   const markerTex = dotTexture();
   launches.forEach((l, i) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -667,6 +723,14 @@ async function loadLaunches() {
       sprite.add(label);
     }
     launchGroup.add(sprite);
+    const hit = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 10, 10),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.copy(sprite.position);
+    hit.userData.launch = l;
+    launchGroup.add(hit);
+    padHits.push(hit);
   });
   buildLaunchPanel();
   return launches;
@@ -688,7 +752,7 @@ function buildLaunchPanel() {
       document.getElementById('launchPanel').classList.remove('open');
       document.getElementById('launchBtn').classList.remove('on');
       flyToPad(l);
-      startTakeoff(l);
+      showPadCard(l);
     };
     list.appendChild(row);
   }
@@ -697,7 +761,10 @@ function buildLaunchPanel() {
 function flyToPad(l) {
   camGoal = latLonDir(l.lat, l.lon).multiplyScalar(R * 2.15);
   controls.autoRotate = false;
-  document.getElementById('spinBtn').classList.remove('on');
+  const spinBtn = document.getElementById('spinBtn');
+  spinBtn.classList.remove('on');
+  const spinState = spinBtn.querySelector('.state');
+  if (spinState) spinState.textContent = 'Off';
 }
 
 // takeoff animation: rocket mesh + fading trail, gravity turn eastward
@@ -921,10 +988,153 @@ loadStorms().then(s => { stormCount = s.length; refreshStatus(); })
 loadLaunches().then(() => { refreshStatus(); checkLiveLaunch(); })
   .catch(() => { buildLaunchPanel(); });
 
+
+// ---------- tappable launch pads ----------
+const padCard = document.getElementById('padCard');
+let lastPadOpen = 0;
+let padCardLaunch = null;
+const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function closePadCard() { padCard.classList.remove('open'); padCardLaunch = null; }
+document.getElementById('padClose').onclick = closePadCard;
+
+async function loadLaunchLinks(l) {
+  const KEY = 'earth-launch-links-' + l.id;
+  try {
+    const cached = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (cached && Date.now() - cached.at < 3600 * 1000) return cached.data;
+  } catch (e) { /* ignore */ }
+  for (const host of ['https://ll.thespacedevs.com', 'https://lldev.thespacedevs.com']) {
+    try {
+      const r = await fetch(`${host}/2.2.0/launch/${l.id}/`);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const data = {
+        info: ((d.infoURLs || [])[0] || {}).url || '',
+        vid: ((d.vidURLs || [])[0] || {}).url || ''
+      };
+      try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* ignore */ }
+      return data;
+    } catch (e) { /* try next host */ }
+  }
+  return { info: '', vid: '' };
+}
+
+function showPadCard(l) {
+  lastPadOpen = Date.now();
+  padCardLaunch = l;
+  document.getElementById('menuPanel').classList.remove('open');
+  document.getElementById('menuBtn').classList.remove('on');
+  document.getElementById('padTitle').textContent = '🚀 ' + l.name;
+  document.getElementById('padSub').textContent =
+    [l.provider, l.padName, l.locationName].filter(Boolean).join(' · ');
+  const countEl = document.getElementById('padCount');
+  countEl.dataset.net = l.net;
+  countEl.textContent = fmtCountdown(l.net);
+  const when = new Date(l.net).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  document.getElementById('padWhen').textContent =
+    [when, l.statusName, l.orbit].filter(Boolean).join(' · ');
+  const desc = l.desc.length > 240 ? l.desc.slice(0, 240).trimEnd() + '…' : l.desc;
+  document.getElementById('padDesc').textContent = desc;
+  const btns = document.getElementById('padBtns');
+  btns.innerHTML = '';
+  const liftBtn = document.createElement('button');
+  liftBtn.className = 'tbtn on';
+  liftBtn.textContent = '🚀 Watch liftoff';
+  liftBtn.onclick = () => { flyToPad(l); startTakeoff(l); };
+  btns.appendChild(liftBtn);
+  const linksNote = document.createElement('span');
+  linksNote.className = 'pc-sub';
+  linksNote.textContent = 'Finding official links…';
+  btns.appendChild(linksNote);
+  padCard.classList.add('open');
+  loadLaunchLinks(l).then(({ info, vid }) => {
+    if (padCardLaunch !== l) return; // card moved on
+    linksNote.remove();
+    if (info) {
+      const a = document.createElement('a');
+      a.className = 'tbtn'; a.href = info; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = `🌐 ${l.provider || 'Official'} page ↗`;
+      btns.appendChild(a);
+    }
+    if (vid) {
+      const a = document.createElement('a');
+      a.className = 'tbtn'; a.href = vid; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '▶ Watch ↗';
+      btns.appendChild(a);
+    }
+  });
+}
+
+// tap a pad marker on the globe (dragging to orbit doesn't count)
+const padRaycaster = new THREE.Raycaster();
+let padTapDown = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  padTapDown = { x: e.clientX, y: e.clientY, t: Date.now() };
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!padTapDown) return;
+  const moved = Math.hypot(e.clientX - padTapDown.x, e.clientY - padTapDown.y);
+  const held = Date.now() - padTapDown.t;
+  padTapDown = null;
+  if (moved > 8 || held > 500 || !padHits.length) return;
+  const ndc = new THREE.Vector2(
+    (e.clientX / innerWidth) * 2 - 1,
+    -(e.clientY / innerHeight) * 2 + 1
+  );
+  padRaycaster.setFromCamera(ndc, camera);
+  const camDir = camera.position.clone().normalize();
+  const hits = padRaycaster.intersectObjects(padHits, false)
+    .filter(h => h.object.position.clone().normalize().dot(camDir) > 0.2);
+  if (!hits.length) return;
+  // overlapping pads (same site, several launches): soonest launch wins
+  let best = hits[0];
+  for (const h of hits) {
+    if (h.distance < best.distance + 0.2 &&
+        h.object.userData.launch.net < best.object.userData.launch.net) best = h;
+  }
+  showPadCard(best.object.userData.launch);
+});
+
+// hamburger menu + tap outside to close panels
+const menuPanel = document.getElementById('menuPanel');
+document.getElementById('menuBtn').onclick = (e) => {
+  const open = menuPanel.classList.toggle('open');
+  e.currentTarget.classList.toggle('on', open);
+  if (open) {
+    document.getElementById('launchPanel').classList.remove('open');
+    document.getElementById('launchBtn').classList.remove('on');
+    closePadCard();
+  }
+};
+let outsideTapDown = null;
+document.addEventListener('pointerdown', e => {
+  outsideTapDown = { x: e.clientX, y: e.clientY, t: Date.now(),
+    outside: !e.target.closest('#controls, #menuPanel, #launchPanel, #padCard, #topbar, #cloudDive') };
+});
+document.addEventListener('pointerup', e => {
+  if (!outsideTapDown || !outsideTapDown.outside) return;
+  const moved = Math.hypot(e.clientX - outsideTapDown.x, e.clientY - outsideTapDown.y);
+  const held = Date.now() - outsideTapDown.t;
+  outsideTapDown = null;
+  if (moved > 8 || held > 500) return;
+  if (Date.now() - lastPadOpen < 300) return; // this tap just opened the card
+  menuPanel.classList.remove('open');
+  document.getElementById('menuBtn').classList.remove('on');
+  document.getElementById('launchPanel').classList.remove('open');
+  document.getElementById('launchBtn').classList.remove('on');
+  closePadCard();
+});
+
 document.getElementById('launchBtn').onclick = (e) => {
   const panel = document.getElementById('launchPanel');
   panel.classList.toggle('open');
   e.currentTarget.classList.toggle('on', panel.classList.contains('open'));
+  if (panel.classList.contains('open')) {
+    menuPanel.classList.remove('open');
+    document.getElementById('menuBtn').classList.remove('on');
+    closePadCard();
+  }
 };
 
 // live countdowns in panel + next-launch label + status
@@ -932,6 +1142,8 @@ setInterval(() => {
   document.querySelectorAll('.lcount').forEach(el => {
     el.textContent = fmtCountdown(parseInt(el.dataset.net, 10));
   });
+  const pc = document.getElementById('padCount');
+  if (pc && pc.dataset.net) pc.textContent = fmtCountdown(parseInt(pc.dataset.net, 10));
   const lbl = document.getElementById('nextLaunchLabel');
   if (lbl && launches.length) lbl.textContent = '🚀 ' + fmtCountdown(launches[0].net);
   refreshStatus();
@@ -940,7 +1152,13 @@ setInterval(() => {
 
 function wireToggle(id, fn) {
   const btn = document.getElementById(id);
-  btn.onclick = () => { btn.classList.toggle('on'); fn(btn.classList.contains('on')); };
+  btn.onclick = () => {
+    btn.classList.toggle('on');
+    const on = btn.classList.contains('on');
+    const st = btn.querySelector('.state');
+    if (st) st.textContent = on ? 'On' : 'Off';
+    fn(on);
+  };
 }
 wireToggle('satBtn', on => { satGroup.visible = on; });
 wireToggle('stormBtn', on => { stormGroup.visible = on; });
