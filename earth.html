@@ -1997,7 +1997,7 @@ function animate() {
 
   updateSatellites(now);
   const worldBand = worldGroup.getObjectByName('worldBand');
-  if (worldBand && worldGroup.visible) worldBand.rotation.y += dt * 0.16;
+  if (worldBand && worldGroup.visible) worldBand.rotation.y -= dt * 0.16;
   const cityLabelsOn = camera.position.length() < 55;
   for (const m of cityMarkers) m.userData.label.visible = cityLabelsOn;
   updatePlanes(dt);
