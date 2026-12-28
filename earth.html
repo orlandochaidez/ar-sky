@@ -273,6 +273,7 @@
   <button class="tbtn on" id="planeBtn"><span>✈️ Planes</span><span class="state">On</span></button>
   <button class="tbtn on" id="cloudBtn"><span>☁️ Clouds</span><span class="state">On</span></button>
   <button class="tbtn on" id="spinBtn"><span>⟳ Spin</span><span class="state">On</span></button>
+  <button class="tbtn on" id="worldBtn"><span>🌐 World Is Yours</span><span class="state">On</span></button>
   <a class="tbtn" href="solar.html"><span>🪐 Solar System</span><span class="state">Open ↗</span></a>
 </div>
 
@@ -1520,6 +1521,57 @@ function pickCityAt(clientX, clientY) {
   return best;
 }
 
+
+// ---------- "THE WORLD IS YOURS" neon ring (Scarface globe) ----------
+const worldGroup = new THREE.Group();
+{
+  const c = document.createElement('canvas');
+  c.width = 4096; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 900 138px Arial, Helvetica, sans-serif';
+  try { ctx.letterSpacing = '10px'; } catch (e) { /* older browser */ }
+  const phrase = 'THE WORLD IS YOURS';
+  for (const cx of [c.width * 0.25, c.width * 0.75]) {
+    // neon tube: outer glow passes, then hot core
+    ctx.shadowColor = '#ff0040';
+    ctx.shadowBlur = 46;
+    ctx.fillStyle = '#ff2a4d';
+    for (let i = 0; i < 3; i++) ctx.fillText(phrase, cx, 132);
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#ff7a92';
+    ctx.fillText(phrase, cx, 132);
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = '#ff8fa5';
+    ctx.fillStyle = '#fff0f3';
+    ctx.fillText(phrase, cx, 132);
+    // little star separators between repeats
+    ctx.shadowBlur = 24;
+    ctx.shadowColor = '#ff0040';
+    ctx.fillStyle = '#ffb3c0';
+    ctx.font = '900 84px Arial, Helvetica, sans-serif';
+    ctx.fillText('✦', cx - c.width * 0.25, 132);
+    ctx.font = 'italic 900 138px Arial, Helvetica, sans-serif';
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const band = new THREE.Mesh(
+    new THREE.CylinderGeometry(R * 1.52, R * 1.52, 2.1, 160, 1, true),
+    new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, side: THREE.FrontSide, depthWrite: false
+    })
+  );
+  band.name = 'worldBand';
+  band.renderOrder = 6;
+  worldGroup.add(band);
+  worldGroup.rotation.z = 0.18;   // the Scarface tilt
+  worldGroup.rotation.x = 0.07;
+  scene.add(worldGroup);
+}
+
 document.getElementById('launchBtn').onclick = (e) => {
   const panel = document.getElementById('launchPanel');
   panel.classList.toggle('open');
@@ -1564,6 +1616,7 @@ wireToggle('stormBtn', on => { stormGroup.visible = on; });
 wireToggle('planeBtn', on => { planeGroup.visible = on; });
 wireToggle('cloudBtn', on => { clouds.visible = on; });
 wireToggle('spinBtn', on => { controls.autoRotate = on; });
+wireToggle('worldBtn', on => { worldGroup.visible = on; });
 
 // ---------- Cloud Dive (Cloud Lab volumetric clouds, MIT) ----------
 // Full-screen fly-through on its own canvas. Engine loads lazily on first
@@ -1943,6 +1996,8 @@ function animate() {
   cloudUniforms.sunDir.value.copy(sd).applyAxisAngle(new THREE.Vector3(0, 1, 0), -clouds.rotation.y);
 
   updateSatellites(now);
+  const worldBand = worldGroup.getObjectByName('worldBand');
+  if (worldBand && worldGroup.visible) worldBand.rotation.y += dt * 0.16;
   const cityLabelsOn = camera.position.length() < 55;
   for (const m of cityMarkers) m.userData.label.visible = cityLabelsOn;
   updatePlanes(dt);
