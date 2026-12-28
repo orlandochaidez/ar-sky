@@ -23,6 +23,7 @@
     <div>Heading: <span id="heading">-</span>°</div>
     <div>Pitch: <span id="pitch">-</span>°</div>
     <div>Stars: <span id="starCount">-</span></div>
+    <div>Sensors: <span id="sensorState">waiting…</span></div>
   </div>
   <div id="status">
     <button id="startBtn">Start AR Sky</button>
@@ -45,6 +46,7 @@
     const video = document.getElementById('cam');
 
     let lat = null, lon = null, heading = 0, pitch = 0, camOn = false;
+    let lastOrientationAt = 0, drawing = false, manualLook = false;
 
     // 913 stars brighter than mag 4.5 (HYG v41): [ra_hours, dec_deg, mag, "label"]
     const STARS = [
@@ -1014,7 +1016,7 @@
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      if (lat === null) return;
+      if (lat === null) { requestAnimationFrame(draw); return; }
 
       for (const s of STARS) {
         const { alt, az } = raDecToAltAz(s[0], s[1], lat, lon);
@@ -1076,7 +1078,11 @@
     }
 
     function attachOrientation() {
-      window.addEventListener('deviceorientation', (e) => {
+      const onOrient = (e) => {
+        if (e.alpha === null && e.beta === null && e.webkitCompassHeading === undefined) return;
+        lastOrientationAt = Date.now();
+        const ss = document.getElementById('sensorState');
+        if (ss && !manualLook) ss.textContent = 'live ✓';
         if (e.webkitCompassHeading !== undefined) {
           heading = e.webkitCompassHeading;
         } else if (e.alpha !== null && e.alpha !== undefined) {
@@ -1089,11 +1095,33 @@
         }
         headingEl.textContent = Math.round(heading);
         pitchEl.textContent = Math.round(pitch);
-      });
+      };
+      window.addEventListener('deviceorientation', onOrient);
+      window.addEventListener('deviceorientationabsolute', onOrient);
     }
+
+    // Drag fallback: if the compass/motion sensors never report (in-app
+    // browsers often block them), dragging still moves the sky.
+    let dragLast = null;
+    canvas.addEventListener('touchstart', (e) => { dragLast = e.touches[0]; }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (!dragLast) return;
+      const t = e.touches[0];
+      heading = (heading - (t.clientX - dragLast.clientX) * 0.25 + 360) % 360;
+      pitch = Math.max(-90, Math.min(90, pitch + (t.clientY - dragLast.clientY) * 0.25));
+      dragLast = t;
+      if (Date.now() - lastOrientationAt > 3000) {
+        manualLook = true;
+        document.getElementById('sensorState').textContent = 'drag mode';
+      }
+      headingEl.textContent = Math.round(heading);
+      pitchEl.textContent = Math.round(pitch);
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { dragLast = null; });
 
     startBtn.onclick = () => {
       startBtn.disabled = true;
+      if (!drawing) { drawing = true; draw(); }
       boot();
     };
 
@@ -1148,7 +1176,13 @@
         : (camOn ? 'Point your phone at the sky (compass blocked — fixed view)' : 'Sky map mode (camera + compass blocked)');
       startBtn.style.display = 'none';
       document.getElementById('starCount').textContent = STARS.length;
-      draw();
+      if (!drawing) { drawing = true; draw(); }
+      setTimeout(() => {
+        if (!lastOrientationAt) {
+          document.getElementById('sensorState').textContent = 'not reporting — drag to look';
+          msgEl.textContent = 'Motion sensors are not reporting (common in in-app browsers). Drag to look around, or open this page in Safari/Chrome for full AR.';
+        }
+      }, 3500);
     }
   </script>
 </body>
